@@ -482,6 +482,11 @@ public class MainActivity extends Activity {
     }
 
     private void drawGames(LinearLayout page, int width) {
+        LinearLayout racing = addRow(page, "Single player or two player");
+        racing.addView(actionTile("#drift", "\uD83C\uDFCE\nNeon Drift", width, new View.OnClickListener() {
+            public void onClick(View v) { open(new Intent(MainActivity.this, ArcadeActivity.class)); }
+        }), tileParams(width));
+        page.addView(heading("Single player"));
         LinearLayout row = null;
         int n = 0, cols = prefs.getInt("cols", 5);
         for (final String[] g : GAME_LIST) {
@@ -496,7 +501,7 @@ public class MainActivity extends Activity {
                 }
             }), tileParams(width));
         }
-        LinearLayout extra = addRow(page, "Two phones");
+        LinearLayout extra = addRow(page, "Tools");
         extra.addView(actionTile("#lag", "Controller lag test", width, new View.OnClickListener() {
             public void onClick(View v) { open(new Intent(MainActivity.this, LagActivity.class)); }
         }), tileParams(width));

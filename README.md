@@ -13,6 +13,8 @@ On the Shield, choose **Customize > Phone remote > Show QR code**, or scan the c
 The screensaver shows a small QR code for the remote, moving every 30 seconds. Scanning it also rings a lost remote, using the finder app installed on your Shield (also **Find my remote** on the phone page). Turn it off in **Customize > Screensaver > Remote QR code**.
 
 ## Games
+**Neon Drift** is an original hover racer for one or two players: three tracks, rivals, a time trial with a ghost, electric rails, a healing lane, speed pads and boost. Play with the Shield remote, gamepads, or phones that scan the code on its menu. Start or Play/Pause pauses; Back pauses, then leaves from the pause screen.
+
 Snake, Number Merge, Brick Breaker, Dodge and Memory Match, all played with the Shield remote. Hold **Back** to leave.
 
 ## Make it always on

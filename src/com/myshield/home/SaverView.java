@@ -46,10 +46,10 @@ class SaverView extends FrameLayout {
         }
     }
 
-    /** Opposite the clock. About a fifth of the screen's height: small, but scannable up close. */
+    /** Opposite the clock. About a tenth of the screen's height: an emergency spare, scanned from close up. */
     private FrameLayout.LayoutParams codePlace() {
         FrameLayout.LayoutParams p = place((corner + 2) % 4);
-        p.width = p.height = Math.round(108 * getResources().getDisplayMetrics().density);
+        p.width = p.height = Math.round(54 * getResources().getDisplayMetrics().density);
         return p;
     }
 
