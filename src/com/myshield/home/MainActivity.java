@@ -482,6 +482,10 @@ public class MainActivity extends Activity {
     }
 
     private void drawGames(LinearLayout page, int width) {
+        LinearLayout little = addRow(page, "For little ones");
+        little.addView(actionTile("gamebuddies", "\uD83E\uDDF1\nBlock Buddies", width, new View.OnClickListener() {
+            public void onClick(View v) { open(web("game").putExtra("url", WebActivity.GAMES + "buddies.html")); }
+        }), tileParams(width));
         LinearLayout racing = addRow(page, "Single player or two player");
         racing.addView(actionTile("#drift", "\uD83C\uDFCE\nNeon Drift", width, new View.OnClickListener() {
             public void onClick(View v) { open(new Intent(MainActivity.this, ArcadeActivity.class)); }

@@ -5,16 +5,30 @@ import android.content.Intent;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
+import android.speech.tts.TextToSpeech;
 import android.view.KeyEvent;
 import android.view.WindowManager;
 import android.webkit.*;
 import android.widget.Toast;
+import java.util.Locale;
 
 /** Full screen page: your web apps, the built-in games and the YouTube player. */
 public class WebActivity extends Activity {
     static final String GAMES = "file:///android_asset/games/";
     private WebView web;
     private String mode;  // "web", "game" or "player"
+    private boolean kid;  // the little ones' game: Back must be held, so a stray press doesn't leave
+    private TextToSpeech voice;
+    private volatile boolean voiceReady;
+    private volatile String waiting;
+
+    /** What the counting game calls to talk. */
+    public class Voice {
+        @JavascriptInterface public void say(String text) {
+            if (voiceReady) voice.speak(text, TextToSpeech.QUEUE_FLUSH, null);
+            else waiting = text;
+        }
+    }
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -29,6 +43,20 @@ public class WebActivity extends Activity {
         s.setAllowContentAccess(false);
         s.setAllowFileAccess(false);  // bundled assets still load
         web.setWebChromeClient(new WebChromeClient());
+        String url = getIntent().getStringExtra("url");
+        kid = "game".equals(mode) && (GAMES + "buddies.html").equals(url);
+        if (kid) {  // only our own bundled page gets the voice
+            voice = new TextToSpeech(this, new TextToSpeech.OnInitListener() {
+                public void onInit(int status) {
+                    if (status != TextToSpeech.SUCCESS) return;
+                    voice.setLanguage(Locale.US);
+                    voice.setSpeechRate(0.9f);
+                    voiceReady = true;
+                    if (waiting != null) voice.speak(waiting, TextToSpeech.QUEUE_FLUSH, null);
+                }
+            });
+            web.addJavascriptInterface(new Voice(), "TV");
+        }
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView v, String url) {
                 return !url.startsWith("https://");  // stay on ordinary web pages
@@ -84,7 +112,7 @@ public class WebActivity extends Activity {
         int code = e.getKeyCode();
         if (code == KeyEvent.KEYCODE_BACK) {
             if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() > 0) finish();  // hold to leave
-            if (e.getAction() == KeyEvent.ACTION_UP) {
+            if (e.getAction() == KeyEvent.ACTION_UP && !kid) {
                 if ("web".equals(mode) && web.canGoBack()) web.goBack(); else finish();
             }
             return true;
@@ -118,6 +146,7 @@ public class WebActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        if (voice != null) voice.shutdown();
         web.destroy();
         super.onDestroy();
     }
