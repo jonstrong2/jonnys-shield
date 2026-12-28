@@ -1,7 +1,7 @@
 package com.myshield.home;
 
 import android.app.Activity;
-import android.app.AlertDialog;
+import android.app.Dialog;
 import android.content.*;
 import android.content.pm.*;
 import android.graphics.*;
@@ -46,7 +46,9 @@ public class MainActivity extends Activity {
     private FrameLayout content;
     private final Set<String> fetching = new HashSet<String>();
     private PhoneServer server;
-    private AlertDialog phoneDialog;
+    private Dialog phoneDialog;
+    private String updateState = "Check";
+    private boolean updating;
 
     private static class App {
         String pkg, label;
@@ -98,6 +100,10 @@ public class MainActivity extends Activity {
 
     @Override protected void onNewIntent(Intent i) {
         super.onNewIntent(i);
+        if (Updater.INSTALL_STATUS.equals(i.getAction())) {
+            installStatus(i);
+            return;
+        }
         screen = HOME;
         draw();
     }
@@ -490,14 +496,18 @@ public class MainActivity extends Activity {
     private void linkMenu(final JSONObject l) {
         final List<String> items = new ArrayList<String>(Arrays.asList("Move left", "Move right", "Remove"));
         if (!l.optString("type").equals(Link.WEB)) items.add("Open in YouTube");
-        new AlertDialog.Builder(this).setTitle(l.optString("name"))
-            .setItems(items.toArray(new String[0]), new DialogInterface.OnClickListener() {
-                public void onClick(DialogInterface d, int which) {
+        final Panel panel = panel(l.optString("name"));
+        for (final String what : items) {
+            panel.action(what, new Runnable() {
+                public void run() {
+                    panel.dialog.dismiss();
                     focusPkg = l.optString("key");
-                    if (which == 3) openInYouTube(l.optString("url"));
-                    else library.editLink(l.optString("key"), which == 0 ? -1 : which == 1 ? 1 : 0);
+                    if (what.equals("Open in YouTube")) openInYouTube(l.optString("url"));
+                    else library.editLink(l.optString("key"), what.equals("Move left") ? -1 : what.equals("Move right") ? 1 : 0);
                 }
-            }).show();
+            });
+        }
+        panel.show();
     }
 
     private void appMenu(final App a) {
@@ -510,10 +520,11 @@ public class MainActivity extends Activity {
             items.add("Move right");
         }
         items.add("App info / uninstall");
-        new AlertDialog.Builder(this).setTitle(a.label)
-            .setItems(items.toArray(new String[0]), new DialogInterface.OnClickListener() {
-                public void onClick(DialogInterface d, int which) {
-                    String what = items.get(which);
+        final Panel panel = panel(a.label);
+        for (final String what : items) {
+            panel.action(what, new Runnable() {
+                public void run() {
+                    panel.dialog.dismiss();
                     if (what.startsWith("App info")) {
                         open(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + a.pkg)));
                         return;
@@ -526,8 +537,12 @@ public class MainActivity extends Activity {
                     focusPkg = a.pkg;
                     draw();
                 }
-            }).show();
+            });
+        }
+        panel.show();
     }
+
+    private Panel panel(String title) { return new Panel(this, title, accent()); }
 
     /** Next installed favorite in that direction, or i itself at the end of the row. */
     private int neighbor(List<String> f, int i, int step) {
@@ -540,34 +555,29 @@ public class MainActivity extends Activity {
     private void pickFavorites() {
         picking = true;
         final List<String> f = favorites();
-        final String[] names = new String[apps.size()], pkgs = new String[apps.size()];
-        final boolean[] on = new boolean[apps.size()];
-        for (int i = 0; i < names.length; i++) {
-            names[i] = apps.get(i).label;
-            pkgs[i] = apps.get(i).pkg;
-            on[i] = f.contains(pkgs[i]);
-        }
-        new AlertDialog.Builder(this).setTitle("Which apps do you use?")
-            .setMultiChoiceItems(names, on, new DialogInterface.OnMultiChoiceClickListener() {
-                public void onClick(DialogInterface d, int which, boolean checked) { on[which] = checked; }
-            })
-            .setPositiveButton("Done", new DialogInterface.OnClickListener() {
-                public void onClick(DialogInterface d, int which) {
-                    for (int i = 0; i < pkgs.length; i++) {
-                        if (on[i] && !f.contains(pkgs[i])) f.add(pkgs[i]);
-                        if (!on[i]) f.remove(pkgs[i]);
-                    }
+        final Panel panel = panel("Which apps do you use?");
+        panel.action("Done", new Runnable() {
+            public void run() { panel.dialog.dismiss(); }
+        });
+        panel.section("Your apps");
+        for (final App a : apps) {
+            panel.add(a.label, new Panel.Option() {
+                public String value() { return f.contains(a.pkg) ? "\u2713" : ""; }
+                public void step(int direction) {
+                    if (!f.remove(a.pkg)) f.add(a.pkg);
                     saveFavorites(f);
                 }
-            })
-            .setOnDismissListener(new DialogInterface.OnDismissListener() {
-                public void onDismiss(DialogInterface d) {
-                    picking = false;
-                    if (!prefs.contains("favs")) saveFavorites(f);
-                    focusPkg = null;
-                    draw();
-                }
-            }).show();
+            }, false);
+        }
+        panel.dialog.setOnDismissListener(new DialogInterface.OnDismissListener() {
+            public void onDismiss(DialogInterface d) {
+                picking = false;
+                saveFavorites(f);
+                focusPkg = null;
+                draw();
+            }
+        });
+        panel.show();
     }
 
     private void openPhone() {
@@ -578,27 +588,22 @@ public class MainActivity extends Activity {
             Toast.makeText(this, "Connect the Shield to your network first", Toast.LENGTH_LONG).show();
             return;
         }
-        LinearLayout box = column();
-        box.setGravity(Gravity.CENTER_HORIZONTAL);
-        box.setPadding(dp(24), dp(12), dp(24), 0);
         ImageView code = new ImageView(this);
         code.setImageBitmap(qr(url));
-        box.addView(code, new LinearLayout.LayoutParams(dp(220), dp(220)));
-        TextView help = text("Scan with your phone camera (same Wi-Fi).\nOr type: " + url, 15, Color.WHITE);
-        help.setGravity(Gravity.CENTER);
-        help.setPadding(0, dp(12), 0, 0);
-        box.addView(help);
-        ScrollView sv = new ScrollView(this);
-        sv.addView(box);
+        Panel panel = panel("Phone remote");
+        panel.view(code, dp(240), dp(240)).note("Scan with your phone camera, on the same Wi-Fi. Or type:\n" + url);
+        phoneDialog = panel.dialog;
+        panel.action("Done", new Runnable() {
+            public void run() { phoneDialog.dismiss(); }
+        });
+        phoneDialog.setOnDismissListener(new DialogInterface.OnDismissListener() {
+            public void onDismiss(DialogInterface d) {
+                server.stop();
+                draw();
+            }
+        });
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        phoneDialog = new AlertDialog.Builder(this).setTitle("Phone remote").setView(sv)
-            .setPositiveButton("Done", null)
-            .setOnDismissListener(new DialogInterface.OnDismissListener() {
-                public void onDismiss(DialogInterface d) {
-                    server.stop();
-                    draw();
-                }
-            }).show();
+        panel.show();
     }
 
     private void closePhone() {
@@ -626,68 +631,150 @@ public class MainActivity extends Activity {
         });
     }
 
-    private static String onOff(boolean b) { return b ? "On" : "Off"; }
+    private static int wrap(int v, int n) { return ((v % n) + n) % n; }
 
-    private void customize() {
-        final boolean names = prefs.getBoolean("names", true), clock = prefs.getBoolean("clock", true),
-                awake = prefs.getBoolean("awake", false), take = prefs.getBoolean("takeover", true);
-        String[] items = {
-            "Choose my apps",
-            "Title: " + prefs.getString("title", "Jonny's Shield"),
-            "Background color: " + BG_NAMES[prefs.getInt("bg", 0)],
-            "Highlight color: " + AC_NAMES[prefs.getInt("accent", 0)],
-            "Tiles per row: " + prefs.getInt("cols", 5),
-            "Tile corners: " + SHAPES[prefs.getInt("shape", 1)],
-            "App names: " + onOff(names),
-            "Clock: " + onOff(clock),
-            "Keep screen awake here: " + onOff(awake),
-            "Replace the stock home screen: " + onOff(take),
-            "Turn on the 'always on' service"};
-        new AlertDialog.Builder(this).setTitle("Customize").setItems(items, new DialogInterface.OnClickListener() {
-            public void onClick(DialogInterface d, int which) {
-                SharedPreferences.Editor e = prefs.edit();
-                switch (which) {
-                    case 0: pickFavorites(); return;
-                    case 1: editTitle(); return;
-                    case 2: choose("Background color", BG_NAMES, "bg", 0); return;
-                    case 3: choose("Highlight color", AC_NAMES, "accent", 0); return;
-                    case 4: e.putInt("cols", prefs.getInt("cols", 5) >= 7 ? 3 : prefs.getInt("cols", 5) + 1); break;
-                    case 5: choose("Tile corners", SHAPES, "shape", 1); return;
-                    case 6: e.putBoolean("names", !names); break;
-                    case 7: e.putBoolean("clock", !clock); break;
-                    case 8: e.putBoolean("awake", !awake); break;
-                    case 9: e.putBoolean("takeover", !take); break;
-                    default: open(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); return;
-                }
-                e.apply();
+    private Panel.Option choice(final String key, final int def, final String[] names) {
+        return new Panel.Option() {
+            public String value() { return names[prefs.getInt(key, def)]; }
+            public void step(int d) {
+                prefs.edit().putInt(key, wrap(prefs.getInt(key, def) + (d == 0 ? 1 : d), names.length)).apply();
                 draw();
-                customize();
             }
-        }).show();
+        };
     }
 
-    private void choose(String title, String[] names, final String key, int def) {
-        new AlertDialog.Builder(this).setTitle(title)
-            .setSingleChoiceItems(names, prefs.getInt(key, def), new DialogInterface.OnClickListener() {
-                public void onClick(DialogInterface d, int which) {
-                    prefs.edit().putInt(key, which).apply();
-                    d.dismiss();
-                    draw();
-                    customize();
+    private Panel.Option toggle(final String key, final boolean def) {
+        return new Panel.Option() {
+            public String value() { return prefs.getBoolean(key, def) ? "On" : "Off"; }
+            public void step(int d) {
+                prefs.edit().putBoolean(key, !prefs.getBoolean(key, def)).apply();
+                draw();
+            }
+        };
+    }
+
+    private void customize() {
+        final Panel panel = panel("Customize");
+        panel.section("Look");
+        panel.add("Title", new Panel.Option() {
+            public String value() { return prefs.getString("title", "Jonny's Shield"); }
+            public void step(int d) {
+                panel.dialog.dismiss();
+                editTitle();
+            }
+        }, false);
+        panel.option("Background", choice("bg", 0, BG_NAMES));
+        // the panel is rebuilt so it picks up the new highlight color
+        panel.option("Highlight", new Panel.Option() {
+            public String value() { return AC_NAMES[prefs.getInt("accent", 0)]; }
+            public void step(int d) {
+                prefs.edit().putInt("accent", wrap(prefs.getInt("accent", 0) + (d == 0 ? 1 : d), AC.length)).apply();
+                draw();
+                panel.dialog.dismiss();
+                customize();
+            }
+        });
+        panel.option("Tile corners", choice("shape", 1, SHAPES));
+        panel.option("Tiles per row", new Panel.Option() {
+            public String value() { return "" + prefs.getInt("cols", 5); }
+            public void step(int d) {
+                prefs.edit().putInt("cols", 3 + wrap(prefs.getInt("cols", 5) - 3 + (d == 0 ? 1 : d), 5)).apply();
+                draw();
+            }
+        });
+        panel.option("App names", toggle("names", true));
+        panel.option("Clock", toggle("clock", true));
+
+        panel.section("Home");
+        panel.action("Choose my apps", new Runnable() {
+            public void run() {
+                panel.dialog.dismiss();
+                pickFavorites();
+            }
+        });
+        panel.option("Replace stock home", toggle("takeover", true));
+        panel.action("Always-on service", new Runnable() {
+            public void run() { open(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); }
+        });
+
+        panel.section("Screen");
+        panel.action("Screensaver (pick Jonny's)", new Runnable() {
+            public void run() { open(new Intent(Settings.ACTION_DREAM_SETTINGS)); }
+        });
+        panel.option("Stay awake on home", toggle("awake", false));
+
+        panel.section("About");
+        panel.add("Update", new Panel.Option() {
+            public String value() { return updateState; }
+            public void step(int d) {
+                panel.dialog.dismiss();
+                update();
+            }
+        }, false);
+        panel.note("Version " + versionName());
+        panel.show();
+    }
+
+    private String versionName() {
+        try {
+            return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (PackageManager.NameNotFoundException e) {
+            return "?";
+        }
+    }
+
+    private void toast(final String s) {
+        runOnUiThread(new Runnable() {
+            public void run() { Toast.makeText(MainActivity.this, s, Toast.LENGTH_LONG).show(); }
+        });
+    }
+
+    private void update() {
+        if (updating) return;
+        updating = true;
+        toast("Checking for updates...");
+        new Thread() {
+            public void run() {
+                try {
+                    if (Updater.latest() <= Updater.installed(MainActivity.this)) {
+                        updateState = "Up to date";
+                        toast("You have the latest version");
+                    } else {
+                        toast("Downloading the update...");
+                        Updater.install(MainActivity.this);
+                    }
+                } catch (Exception e) {
+                    toast("Update didn't work. Check your network and try again.");
+                } finally {
+                    updating = false;
                 }
-            }).show();
+            }
+        }.start();
+    }
+
+    /** Android reports back here: first to ask for your OK, then if something failed. */
+    private void installStatus(Intent i) {
+        int status = i.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE);
+        if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+            open((Intent) i.getParcelableExtra(Intent.EXTRA_INTENT));
+        } else if (status != PackageInstaller.STATUS_SUCCESS && status != PackageInstaller.STATUS_FAILURE_ABORTED) {
+            toast("Couldn't install the update");
+        }
     }
 
     private void editTitle() {
         final EditText in = new EditText(this);
         in.setSingleLine(true);
+        in.setTextColor(Color.WHITE);
         in.setText(prefs.getString("title", "Jonny's Shield"));
-        new AlertDialog.Builder(this).setTitle("Title").setView(in)
-            .setPositiveButton("Save", new DialogInterface.OnClickListener() {
-                public void onClick(DialogInterface d, int which) {
-                    prefs.edit().putString("title", in.getText().toString()).apply();
-                    draw();
-                }
-            }).setNegativeButton("Cancel", null).show();
+        final Panel panel = panel("Title");
+        panel.view(in, -1, -2).action("Save", new Runnable() {
+            public void run() {
+                prefs.edit().putString("title", in.getText().toString()).apply();
+                panel.dialog.dismiss();
+                draw();
+            }
+        });
+        panel.show();
     }
 }

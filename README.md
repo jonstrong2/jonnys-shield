@@ -16,6 +16,12 @@ Snake, Number Merge, Brick Breaker, Dodge and Memory Match, all played with the 
 ## Make it always on
 Open the app, choose **Customize > Turn on the 'always on' service**, then turn on **Jonny's Shield: always on**.
 
+## Screensaver
+Choose **Customize > Screensaver** and pick **Jonny's Shield**. It shows your photos and a clock.
+
+## Updates
+Choose **Customize > Update**, then confirm **Install**.
+
 ## Build
 Run `./build.sh` (needs the packages listed at the top of the script). The signing key `signing.jks` is not stored here. An update only installs over the old app if it is signed with the same key.
 

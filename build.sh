@@ -11,3 +11,5 @@ aapt package -f -M AndroidManifest.xml -S res -A assets -I $JAR -F build/raw.apk
 zipalign -f 4 build/raw.apk build/aligned.apk
 [ -f signing.jks ] || keytool -genkeypair -keystore signing.jks -storepass android -keypass android -alias key -keyalg RSA -validity 10000 -dname CN=MyShieldHome
 apksigner sign --ks signing.jks --ks-pass pass:android --out JonnysShield.apk build/aligned.apk
+# the app compares this with its own version to offer updates
+sed -n 's/.*android:versionCode="\([0-9]*\)".*/\1/p' AndroidManifest.xml > version.txt
