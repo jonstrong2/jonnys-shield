@@ -146,8 +146,9 @@ public class ArcadeActivity extends Activity {
         return gamepad ? "g" + e.getDeviceId() : "remote";
     }
 
-    @Override public boolean onGenericMotionEvent(MotionEvent e) {
-        if (!isPad(e) || e.getAction() != MotionEvent.ACTION_MOVE) return super.onGenericMotionEvent(e);
+    // dispatch, not onGenericMotionEvent: the WebView swallows stick movements before the activity sees them
+    @Override public boolean dispatchGenericMotionEvent(MotionEvent e) {
+        if (!isPad(e) || e.getAction() != MotionEvent.ACTION_MOVE) return super.dispatchGenericMotionEvent(e);
         String id = idOf(e);
         send(id, "x", stick(e.getAxisValue(MotionEvent.AXIS_X), e.getAxisValue(MotionEvent.AXIS_HAT_X)));
         send(id, "y", stick(e.getAxisValue(MotionEvent.AXIS_Y), e.getAxisValue(MotionEvent.AXIS_HAT_Y)));
