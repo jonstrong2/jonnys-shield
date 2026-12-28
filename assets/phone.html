@@ -7,7 +7,7 @@ button,.big,select,input[type=text]{box-sizing:border-box;border:0;border-radius
 nav button{flex:1}nav button.on,.big,.go{background:#76b900;color:#000}
 .big,.go,input[type=text],.row select{display:block;width:100%;margin:10px 0;text-align:center}
 input[type=file]{display:none}
-#grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+#pick .off img{opacity:.25}#grid,#pick{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
 .ph{position:relative}.ph img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:10px;border:3px solid transparent;box-sizing:border-box;display:block}
 .ph.cur img{border-color:#76b900}.ph button{position:absolute;top:4px;right:4px;padding:6px 10px;background:#000a}
 .row{display:flex;align-items:center;gap:10px}.row span{flex:1}.row select{flex:1.4}
@@ -17,7 +17,7 @@ input[type=file]{display:none}
 #msg:empty{display:none}p{color:#9aa4c4}
 </style>
 <h2>Jonny's Shield</h2>
-<nav><button data-t="photos" class="on">Photos</button><button data-t="music">YouTube</button><button data-t="web">Web apps</button></nav>
+<nav><button data-t="photos" class="on">Photos</button><button data-t="saver">Screensaver</button><button data-t="music">YouTube</button><button data-t="web">Web apps</button></nav>
 
 <section id="photos">
 <label class="big">Add photos<input type="file" id="files" accept="image/*" multiple></label>
@@ -29,6 +29,17 @@ input[type=file]{display:none}
 <div class="row"><span>Movement</span><select data-s="motion"><option value="0">Still</option><option value="1">Slow zoom</option><option value="2">Drift</option></select></div>
 <div class="row"><span>Color</span><select data-s="filter"><option value="0">Original</option><option value="1">Black and white</option><option value="2">Warm</option><option value="3">Cool</option></select></div>
 <div class="row"><span>Darken</span><select data-s="dim"><option value="0">A little</option><option value="1">Medium</option><option value="2">A lot</option></select></div>
+</section>
+
+<section id="saver" hidden>
+<p>Tap photos to leave them out or put them back.</p>
+<div id="pick"></div>
+<div class="row"><span>Change every</span><select data-v="seconds"><option value="10">10 seconds</option><option value="30">30 seconds</option><option value="60">1 minute</option><option value="300">5 minutes</option><option value="1800">30 minutes</option></select></div>
+<div class="row"><span>Transition</span><select data-v="transition"><option value="1">Fade</option><option value="2">Slide</option><option value="3">Zoom</option><option value="0">None</option></select></div>
+<div class="row"><span>Movement</span><select data-v="motion"><option value="0">Still</option><option value="1">Slow zoom</option><option value="2">Drift</option></select></div>
+<div class="row"><span>Color</span><select data-v="filter"><option value="0">Original</option><option value="1">Black and white</option><option value="2">Warm</option><option value="3">Cool</option></select></div>
+<div class="row"><span>Darken</span><select data-v="dim"><option value="0">A little</option><option value="1">Medium</option><option value="2">A lot</option></select></div>
+<div class="row"><span>Clock</span><select data-v="clock"><option value="0">On</option><option value="1">Off</option></select></div>
 </section>
 
 <section id="music" hidden>
@@ -66,7 +77,15 @@ function load() {
       x.onclick = function () { if (confirm('Delete this photo from the TV?')) post('/delete', {id: id}).then(load) };
       d.append(i, x); g.append(d);
     });
+    var pick = $('#pick'); pick.textContent = '';
+    s.photos.forEach(function (id) {
+      var d = el('div', 'ph ' + (s.skip.indexOf(id) < 0 ? 'cur' : 'off')), i = el('img');
+      i.src = url('/thumb', {id: id});
+      i.onclick = function () { post('/saverpick', {id: id}).then(load) };
+      d.append(i); pick.append(d);
+    });
     all('select[data-s]').forEach(function (sel) { sel.value = s[sel.dataset.s] });
+    all('select[data-v]').forEach(function (sel) { sel.value = s.saver[sel.dataset.v] });
     var lists = all('.list'); lists[0].textContent = ''; lists[1].textContent = '';
     s.links.forEach(function (l) {
       var d = el('div', 'item'), t = el('div'), x = el('button', '', 'Remove');
@@ -84,6 +103,9 @@ all('nav button').forEach(function (b) {
 });
 all('select[data-s]').forEach(function (sel) {
   sel.onchange = function () { var q = {}; q[sel.dataset.s] = sel.value; post('/show', q).then(load) };
+});
+all('select[data-v]').forEach(function (sel) {
+  sel.onchange = function () { var q = {saver: 1}; q[sel.dataset.v] = sel.value; post('/show', q).then(load) };
 });
 all('form').forEach(function (f) {
   f.onsubmit = function (e) {

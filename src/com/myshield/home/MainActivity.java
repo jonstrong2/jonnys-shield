@@ -66,7 +66,7 @@ public class MainActivity extends Activity {
         library = new Library(this, new Runnable() {
             public void run() { redraw(); }
         });
-        slides = new Slideshow(this, library);
+        slides = new Slideshow(this, library, false);
         content = new FrameLayout(this);
         FrameLayout frame = new FrameLayout(this);
         frame.addView(slides);
@@ -252,13 +252,28 @@ public class MainActivity extends Activity {
         TextView title = text(screen == ALL ? "All apps" : screen == GAMES ? "Games"
                 : prefs.getString("title", "Jonny's Shield"), 28, Color.WHITE);
         title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setSingleLine(true);
+        title.setEllipsize(TextUtils.TruncateAt.END);
         top.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
         if (prefs.getBoolean("clock", true)) {
             TextClock c = new TextClock(this);
             c.setTextSize(24);
             c.setTextColor(Color.WHITE);
+            c.setPadding(0, 0, dp(10), 0);
             top.addView(c);
         }
+        if (screen == HOME) {
+            top.addView(pill("All apps", "#all", new View.OnClickListener() {
+                public void onClick(View v) { screen = ALL; focusPkg = null; draw(); }
+            }));
+            top.addView(pill("\u2699  Settings", "#settings", new View.OnClickListener() {
+                public void onClick(View v) { open(new Intent(Settings.ACTION_SETTINGS)); }
+            }));
+            top.addView(pill("\u2726  Customize", "#custom", new View.OnClickListener() {
+                public void onClick(View v) { customize(); }
+            }));
+        }
+        top.setClipChildren(false);
         root.addView(top);
 
         LinearLayout page = column();
@@ -279,9 +294,9 @@ public class MainActivity extends Activity {
         if (phoneDialog != null && phoneDialog.isShowing()) {
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         }
-        View focus = keep == null ? null : page.findViewWithTag(keep);
+        View focus = keep == null ? null : root.findViewWithTag(keep);
         if (focus == null) focus = page.findViewWithTag("#first");
-        if (focus == null) focus = firstFocusable(page);
+        if (focus == null) focus = firstFocusable(page);  // apps, not the top bar
         if (focus != null) focus.requestFocus();
     }
 
@@ -309,9 +324,12 @@ public class MainActivity extends Activity {
             }), tileParams(width));
         }
 
-        LinearLayout mine = addRow(page, "Jonny's");
+        LinearLayout mine = addRow(page, shelfName());
         mine.addView(actionTile("#games", "\uD83C\uDFAE\nGames", width, new View.OnClickListener() {
             public void onClick(View v) { screen = GAMES; focusPkg = null; draw(); }
+        }), tileParams(width));
+        mine.addView(actionTile("#saver", "\u2728\nCreate screensaver", width, new View.OnClickListener() {
+            public void onClick(View v) { screensaver(); }
         }), tileParams(width));
         mine.addView(actionTile("#phone", "\uD83D\uDCF1\nPhone remote", width, new View.OnClickListener() {
             public void onClick(View v) { openPhone(); }
@@ -328,20 +346,6 @@ public class MainActivity extends Activity {
                 media.addView(linkTile(l, width), tileParams(width));
             }
         }
-
-        LinearLayout bottom = new LinearLayout(this);
-        bottom.setPadding(0, dp(26), 0, 0);
-        bottom.setClipChildren(false);
-        bottom.addView(button("All apps", "#all", new View.OnClickListener() {
-            public void onClick(View v) { screen = ALL; focusPkg = null; draw(); }
-        }));
-        bottom.addView(button("Settings", "#settings", new View.OnClickListener() {
-            public void onClick(View v) { open(new Intent(Settings.ACTION_SETTINGS)); }
-        }));
-        bottom.addView(button("Customize", "#custom", new View.OnClickListener() {
-            public void onClick(View v) { customize(); }
-        }));
-        page.addView(bottom);
     }
 
     private void drawAll(LinearLayout page, int width) {
@@ -357,17 +361,40 @@ public class MainActivity extends Activity {
         }
     }
 
-    private View button(String label, String id, View.OnClickListener l) {
-        TextView t = text(label, 18, Color.WHITE);
+    /** A rounded button for the top bar. */
+    private View pill(String label, String id, View.OnClickListener l) {
+        final TextView t = text(label, 15, Color.WHITE);
         t.setTag(id);
-        t.setPadding(dp(20), dp(10), dp(20), dp(10));
-        focusable(t);
+        t.setPadding(dp(18), dp(8), dp(18), dp(8));
+        t.setFocusable(true);
+        t.setClickable(true);
+        final Runnable paint = new Runnable() {
+            public void run() {
+                boolean on = t.hasFocus();
+                GradientDrawable g = new GradientDrawable();
+                g.setCornerRadius(dp(100));
+                g.setColor(on ? accent() : 0x33FFFFFF);
+                if (!on) g.setStroke(dp(1), 0x33FFFFFF);
+                t.setBackground(g);
+                t.setTextColor(on ? Color.BLACK : Color.WHITE);
+                t.animate().scaleX(on ? 1.08f : 1f).scaleY(on ? 1.08f : 1f).setDuration(120).start();
+            }
+        };
+        paint.run();
+        t.setOnFocusChangeListener(new View.OnFocusChangeListener() {
+            public void onFocusChange(View v, boolean has) {
+                paint.run();
+                if (has) focusPkg = (String) v.getTag();
+            }
+        });
         t.setOnClickListener(l);
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, -2);
-        p.setMargins(dp(8), 0, dp(8), 0);
+        p.setMargins(dp(6), 0, dp(6), 0);
         t.setLayoutParams(p);
         return t;
     }
+
+    private String shelfName() { return prefs.getString("shelf", "Playground"); }
 
     private View tile(final App a, int width) {
         LinearLayout t = new LinearLayout(this);
@@ -653,6 +680,68 @@ public class MainActivity extends Activity {
         };
     }
 
+    private Panel.Option saverChoice(final int which, final int[] values, final String[] names) {
+        return new Panel.Option() {
+            private int index() {
+                for (int i = 0; i < values.length; i++) if (values[i] == library.saver(which)) return i;
+                return 0;
+            }
+            public String value() { return names[index()]; }
+            public void step(int d) {
+                prefs.edit().putInt("saver_" + Library.SHOW[which], values[wrap(index() + (d == 0 ? 1 : d), values.length)]).apply();
+            }
+        };
+    }
+
+    private void screensaver() {
+        final Panel panel = panel("Create screensaver");
+        int count = library.saverPhotos().size();
+        panel.note(count == 0 ? "No photos yet. Add some from your phone."
+                : count + (count == 1 ? " photo" : " photos") + " in your screensaver.");
+        panel.action("Add or pick photos (phone)", new Runnable() {
+            public void run() {
+                panel.dialog.dismiss();
+                openPhone();
+            }
+        });
+        panel.section("Style");
+        panel.option("Change every", saverChoice(1, new int[]{10, 30, 60, 300, 1800},
+                new String[]{"10 sec", "30 sec", "1 min", "5 min", "30 min"}));
+        panel.option("Transition", saverChoice(2, new int[]{1, 2, 3, 0}, new String[]{"Fade", "Slide", "Zoom", "None"}));
+        panel.option("Movement", saverChoice(3, new int[]{0, 1, 2}, new String[]{"Still", "Slow zoom", "Drift"}));
+        panel.option("Color", saverChoice(4, new int[]{0, 1, 2, 3}, new String[]{"Original", "B & W", "Warm", "Cool"}));
+        panel.option("Darken", saverChoice(5, new int[]{0, 1, 2}, new String[]{"A little", "Medium", "A lot"}));
+        panel.option("Clock", new Panel.Option() {
+            public String value() { return library.saverClock() ? "On" : "Off"; }
+            public void step(int d) { prefs.edit().putInt("saver_clock", library.saverClock() ? 1 : 0).apply(); }
+        });
+        panel.section("Finish");
+        panel.action("Preview", new Runnable() {
+            public void run() { preview(); }
+        });
+        panel.action("Set as Shield screensaver", new Runnable() {
+            public void run() {
+                toast("Choose Jonny's Shield in the list");
+                open(new Intent(Settings.ACTION_DREAM_SETTINGS));
+            }
+        });
+        panel.show();
+    }
+
+    /** Full screen until you press Back or select. */
+    private void preview() {
+        final Dialog d = new Dialog(this, android.R.style.Theme_Black_NoTitleBar_Fullscreen);
+        SaverView v = new SaverView(this);
+        v.setFocusable(true);
+        v.setClickable(true);
+        v.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View x) { d.dismiss(); }
+        });
+        d.setContentView(v);
+        d.show();
+        v.requestFocus();
+    }
+
     private void customize() {
         final Panel panel = panel("Customize");
         panel.section("Look");
@@ -660,7 +749,14 @@ public class MainActivity extends Activity {
             public String value() { return prefs.getString("title", "Jonny's Shield"); }
             public void step(int d) {
                 panel.dialog.dismiss();
-                editTitle();
+                editText("Title", "title", "Jonny's Shield");
+            }
+        }, false);
+        panel.add("Second row name", new Panel.Option() {
+            public String value() { return shelfName(); }
+            public void step(int d) {
+                panel.dialog.dismiss();
+                editText("Second row name", "shelf", "Playground");
             }
         }, false);
         panel.option("Background", choice("bg", 0, BG_NAMES));
@@ -698,8 +794,11 @@ public class MainActivity extends Activity {
         });
 
         panel.section("Screen");
-        panel.action("Screensaver (pick Jonny's)", new Runnable() {
-            public void run() { open(new Intent(Settings.ACTION_DREAM_SETTINGS)); }
+        panel.action("Create screensaver", new Runnable() {
+            public void run() {
+                panel.dialog.dismiss();
+                screensaver();
+            }
         });
         panel.option("Stay awake on home", toggle("awake", false));
 
@@ -762,15 +861,15 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void editTitle() {
+    private void editText(String heading, final String key, String def) {
         final EditText in = new EditText(this);
         in.setSingleLine(true);
         in.setTextColor(Color.WHITE);
-        in.setText(prefs.getString("title", "Jonny's Shield"));
-        final Panel panel = panel("Title");
+        in.setText(prefs.getString(key, def));
+        final Panel panel = panel(heading);
         panel.view(in, -1, -2).action("Save", new Runnable() {
             public void run() {
-                prefs.edit().putString("title", in.getText().toString()).apply();
+                prefs.edit().putString(key, in.getText().toString()).apply();
                 panel.dialog.dismiss();
                 draw();
             }

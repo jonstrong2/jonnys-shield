@@ -17,7 +17,7 @@ Snake, Number Merge, Brick Breaker, Dodge and Memory Match, all played with the 
 Open the app, choose **Customize > Turn on the 'always on' service**, then turn on **Jonny's Shield: always on**.
 
 ## Screensaver
-Choose **Customize > Screensaver** and pick **Jonny's Shield**. It shows your photos and a clock.
+Open **Create screensaver**, choose the style, preview it, then choose **Set as Shield screensaver** and pick **Jonny's Shield**.
 
 ## Updates
 Choose **Customize > Update**, then confirm **Install**.

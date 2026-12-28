@@ -46,6 +46,24 @@ class Library implements PhoneServer.Handler {
 
     int show(int i) { return prefs.getInt("show_" + SHOW[i], SHOW_DEFAULT[i]); }
 
+    // the screensaver has its own settings, and can leave some photos out
+    static final int[] SAVER_DEFAULT = {1, 30, 1, 1, 0, 1};
+
+    int saver(int i) { return i == 0 ? 1 : prefs.getInt("saver_" + SHOW[i], SAVER_DEFAULT[i]); }
+
+    boolean saverClock() { return prefs.getInt("saver_clock", 0) == 0; }
+
+    private Set<String> skipped() {
+        return new HashSet<String>(prefs.getStringSet("saver_skip", new HashSet<String>()));
+    }
+
+    List<File> saverPhotos() {
+        List<File> out = photos();
+        Set<String> skip = skipped();
+        for (Iterator<File> i = out.iterator(); i.hasNext(); ) if (skip.contains(i.next().getName())) i.remove();
+        return out;
+    }
+
     String current() { return prefs.getString("photo", ""); }
 
     synchronized JSONArray links() {
@@ -148,6 +166,10 @@ class Library implements PhoneServer.Handler {
         for (File f : photos()) photos.put(f.getName());
         s.put("photos", photos).put("current", current()).put("links", links());
         for (int i = 0; i < SHOW.length; i++) s.put(SHOW[i], show(i));
+        JSONObject saver = new JSONObject();
+        for (int i = 1; i < SHOW.length; i++) saver.put(SHOW[i], saver(i));
+        saver.put("clock", saverClock() ? 0 : 1);
+        s.put("saver", saver).put("skip", new JSONArray(skipped()));
         return s.toString();
     }
 
@@ -170,10 +192,17 @@ class Library implements PhoneServer.Handler {
                 if (photo(q.get("id")) != null) prefs.edit().putString("photo", q.get("id")).putInt("show_mode", 0).apply();
             } else if (path.equals("/show")) {
                 SharedPreferences.Editor e = prefs.edit();
-                for (String name : SHOW) {
-                    if (q.containsKey(name)) e.putInt("show_" + name, Math.max(0, Math.min(3600, Integer.parseInt(q.get(name)))));
+                String prefix = q.containsKey("saver") ? "saver_" : "show_";
+                List<String> names = new ArrayList<String>(Arrays.asList(SHOW));
+                names.add("clock");
+                for (String name : names) {
+                    if (q.containsKey(name)) e.putInt(prefix + name, Math.max(0, Math.min(3600, Integer.parseInt(q.get(name)))));
                 }
                 e.apply();
+            } else if (path.equals("/saverpick")) {
+                Set<String> skip = skipped();
+                if (!skip.remove(q.get("id")) && photo(q.get("id")) != null) skip.add(q.get("id"));
+                prefs.edit().putStringSet("saver_skip", skip).apply();
             } else if (path.equals("/addlink")) {
                 return PhoneServer.Reply.text(200, addLink(q.get("name"), q.get("url")));
             } else if (path.equals("/removelink")) {

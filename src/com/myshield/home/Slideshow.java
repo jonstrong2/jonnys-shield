@@ -20,10 +20,11 @@ class Slideshow extends FrameLayout {
     private int front;
     private String showing = "", applied = "";
     private boolean running;
+    private final boolean saver;
 
     private final Runnable next = new Runnable() {
         public void run() {
-            List<File> all = library.photos();
+            List<File> all = pictures();
             if (all.size() > 1) {
                 int i = 0;
                 for (int j = 0; j < all.size(); j++) if (all.get(j).getName().equals(showing)) i = j + 1;
@@ -33,8 +34,13 @@ class Slideshow extends FrameLayout {
         }
     };
 
-    Slideshow(Context c, Library l) {
+    private List<File> pictures() { return saver ? library.saverPhotos() : library.photos(); }
+
+    private int setting(int i) { return saver ? library.saver(i) : library.show(i); }
+
+    Slideshow(Context c, Library l, boolean saver) {
         super(c);
+        this.saver = saver;
         library = l;
         for (int i = 0; i < 2; i++) {
             layer[i] = new ImageView(c);
@@ -48,18 +54,18 @@ class Slideshow extends FrameLayout {
     /** Call after anything changes; colors are used when there are no pictures. */
     void refresh(int[] colors) {
         setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR, colors));
-        List<File> all = library.photos();
-        shade.setBackgroundColor(all.isEmpty() ? 0 : new int[]{0x22000000, 0x66000000, 0xAA000000}[Math.min(2, library.show(5))]);
+        List<File> all = pictures();
+        shade.setBackgroundColor(all.isEmpty() ? 0 : new int[]{0x22000000, 0x66000000, 0xAA000000}[Math.min(2, setting(5))]);
         if (all.isEmpty()) {
             for (ImageView v : layer) v.setImageDrawable(null);
             showing = applied = "";
         } else {
             File pick = null;
-            boolean slides = library.show(0) == 1;
+            boolean slides = setting(0) == 1;
             String want = slides && !showing.isEmpty() ? showing : library.current();
             for (File f : all) if (f.getName().equals(want)) pick = f;
             if (pick == null) pick = all.get(all.size() - 1);
-            String look = pick.getName() + "/" + library.show(3) + "/" + library.show(4);
+            String look = pick.getName() + "/" + setting(3) + "/" + setting(4);
             if (!look.equals(applied)) display(pick, !applied.isEmpty());
         }
         schedule();
@@ -79,7 +85,7 @@ class Slideshow extends FrameLayout {
 
     private void schedule() {
         removeCallbacks(next);
-        if (running && library.show(0) == 1) postDelayed(next, Math.max(5, library.show(1)) * 1000L);
+        if (running && setting(0) == 1) postDelayed(next, Math.max(5, setting(1)) * 1000L);
     }
 
     private void display(File f, boolean animate) {
@@ -91,7 +97,7 @@ class Slideshow extends FrameLayout {
         Bitmap bm = BitmapFactory.decodeFile(f.getPath(), o);
         if (bm == null) return;
         showing = f.getName();
-        applied = showing + "/" + library.show(3) + "/" + library.show(4);
+        applied = showing + "/" + setting(3) + "/" + setting(4);
 
         int old = front;
         front = 1 - front;
@@ -100,7 +106,7 @@ class Slideshow extends FrameLayout {
         out.animate().cancel();
         if (motion[front] != null) motion[front].cancel();
         in.setImageBitmap(bm);
-        in.setColorFilter(filter(library.show(4)));
+        in.setColorFilter(filter(setting(4)));
         in.setTranslationX(0);
         in.setTranslationY(0);
         in.setScaleX(1);
@@ -108,7 +114,7 @@ class Slideshow extends FrameLayout {
         in.bringToFront();
         shade.bringToFront();
 
-        int transition = animate ? library.show(2) : 0;  // 0 cut, 1 fade, 2 slide, 3 zoom in
+        int transition = animate ? setting(2) : 0;  // 0 cut, 1 fade, 2 slide, 3 zoom in
         in.setAlpha(transition == 1 || transition == 3 ? 0f : 1f);
         if (transition == 1) in.animate().alpha(1).setDuration(1500).start();
         if (transition == 2) {
@@ -121,7 +127,7 @@ class Slideshow extends FrameLayout {
             in.animate().alpha(1).scaleX(1).scaleY(1).setDuration(1200).start();
         }
         motion[front] = null;
-        int move = library.show(3);  // 0 still, 1 slow zoom, 2 drift
+        int move = setting(3);  // 0 still, 1 slow zoom, 2 drift
         if (move == 1) {
             motion[front] = ObjectAnimator.ofPropertyValuesHolder(in,
                     PropertyValuesHolder.ofFloat(View.SCALE_X, 1f, 1.15f),
