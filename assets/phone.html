@@ -2,9 +2,9 @@
 <style>
 body{font-family:sans-serif;background:#0b1020;color:#fff;margin:0;padding:0 16px 80px}
 h2{text-align:center;margin:16px 0}
-nav{display:flex;gap:8px;position:sticky;top:0;background:#0b1020;padding:8px 0}
+nav{display:flex;flex-wrap:wrap;gap:8px;position:sticky;top:0;background:#0b1020;padding:8px 0}
 button,.big,select,input[type=text]{box-sizing:border-box;border:0;border-radius:12px;font-size:16px;padding:14px;background:#2a3150;color:#fff}
-nav button{flex:1}nav button.on,.big,.go{background:#76b900;color:#000}
+nav button{flex:1 0 22%;padding:11px 6px;font-size:14px}.keys{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin:14px 0}.keys button{padding:20px 6px;font-size:18px;touch-action:manipulation}.keys.two{grid-template-columns:1fr 1fr}.keys .go2{background:#76b900;color:#000}nav button.on,.big,.go{background:#76b900;color:#000}
 .big,.go,input[type=text],.row select{display:block;width:100%;margin:10px 0;text-align:center}
 input[type=file]{display:none}
 #pick .off img{opacity:.25}#grid,#pick{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
@@ -17,9 +17,36 @@ input[type=file]{display:none}
 #msg:empty{display:none}p{color:#9aa4c4}
 </style>
 <h2>Jonny's Shield</h2>
-<nav><button data-t="photos" class="on">Photos</button><button data-t="saver">Screensaver</button><button data-t="music">YouTube</button><button data-t="web">Web apps</button></nav>
+<nav><button data-t="remote" class="on">Remote</button><button data-t="apps">Apps</button><button data-t="look">Look</button><button data-t="photos">Background</button><button data-t="saver">Screensaver</button><button data-t="music">YouTube</button><button data-t="web">Web apps</button></nav>
 
-<section id="photos">
+<section id="remote">
+<div class="keys">
+<button data-k="back">Back</button><button data-k="up">&#9650;</button><button data-k="home">Home</button>
+<button data-k="left">&#9664;</button><button data-k="ok" class="go2">OK</button><button data-k="right">&#9654;</button>
+<button data-k="voldown">Vol &minus;</button><button data-k="down">&#9660;</button><button data-k="volup">Vol +</button>
+<button data-k="prev">&#9198;</button><button data-k="playpause">&#9199;</button><button data-k="next">&#9197;</button>
+</div>
+<div class="keys two"><button data-k="mute">Mute</button><button data-k="saver">Screensaver</button></div>
+<p>Arrows and OK work on Jonny's Shield screens. Add this page to your phone's home screen to keep it handy.</p>
+</section>
+
+<section id="apps" hidden><p>Tap to open on the TV.</p><div id="applist" class="keys two"></div><div id="linklist" class="keys two"></div></section>
+
+<section id="look" hidden>
+<div class="row"><span>Color</span><select data-l="bg"><option value="0">Midnight</option><option value="1">Pure black</option><option value="2">Ocean</option><option value="3">Forest</option><option value="4">Plum</option><option value="5">Sunset</option><option value="6">Slate</option></select></div>
+<div class="row"><span>Highlight</span><select data-l="accent"><option value="0">Nvidia green</option><option value="1">Sky blue</option><option value="2">White</option><option value="3">Gold</option><option value="4">Red</option><option value="5">Pink</option><option value="6">Purple</option></select></div>
+<div class="row"><span>Tile corners</span><select data-l="shape"><option value="0">Square</option><option value="1">Rounded</option><option value="2">Very round</option></select></div>
+<div class="row"><span>Tiles per row</span><select data-l="cols"><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option></select></div>
+<div class="row"><span>App names</span><select data-l="names"><option value="1">On</option><option value="0">Off</option></select></div>
+<div class="row"><span>Clock</span><select data-l="clock"><option value="1">On</option><option value="0">Off</option></select></div>
+<div class="row"><span>Replace stock home</span><select data-l="takeover"><option value="1">On</option><option value="0">Off</option></select></div>
+<div class="row"><span>Stay awake on home</span><select data-l="awake"><option value="1">On</option><option value="0">Off</option></select></div>
+<div class="row"><span>Screensaver after</span><select data-l="saver_after"><option value="0">Off</option><option value="1">1 minute</option><option value="2">2 minutes</option><option value="5">5 minutes</option><option value="10">10 minutes</option><option value="15">15 minutes</option></select></div>
+<input type="text" data-l="title" placeholder="Screen title" maxlength="40">
+<input type="text" data-l="shelf" placeholder="Second row name" maxlength="40">
+</section>
+
+<section id="photos" hidden>
 <div class="row"><span>Animated</span><select data-s="scene"><option value="0">Off (photos)</option><option value="1">Prism</option><option value="2">Nebula</option><option value="3">Aurora</option><option value="4">Synthwave</option><option value="5">Aquarium</option><option value="6">Fireflies</option><option value="7">Digital rain</option></select></div>
 <div class="row"><span>Speed</span><select data-s="speed"><option value="0">Slow</option><option value="1">Normal</option><option value="2">Fast</option></select></div>
 <div class="row"><span>Amount</span><select data-s="amount"><option value="0">Calm</option><option value="1">Normal</option><option value="2">Lots</option></select></div>
@@ -67,8 +94,8 @@ input[type=file]{display:none}
 var k = new URLSearchParams(location.search).get('k'), timer;
 var $ = function (s) { return document.querySelector(s) }, all = function (s) { return document.querySelectorAll(s) };
 function url(path, q) { return path + '?' + new URLSearchParams(Object.assign({k: k}, q || {})) }
-function say(t) { $('#msg').textContent = t; clearTimeout(timer); timer = setTimeout(function () { $('#msg').textContent = '' }, 4000) }
-var LOST = 'Could not reach the TV. Is the QR code still showing?';
+function say(t) { if (t === '') return; $('#msg').textContent = t; clearTimeout(timer); timer = setTimeout(function () { $('#msg').textContent = '' }, 4000) }
+var LOST = 'Could not reach the TV. Check Wi-Fi, or scan the QR code again.';
 function post(path, q, body) {
   return fetch(url(path, q), {method: 'POST', body: body}).then(function (r) {
     return r.text().then(function (t) { say(t); return r.ok })
@@ -94,6 +121,13 @@ function load() {
     });
     all('select[data-s]').forEach(function (sel) { sel.value = s[sel.dataset.s] });
     all('select[data-v]').forEach(function (sel) { sel.value = s.saver[sel.dataset.v] });
+    all('[data-l]').forEach(function (e) { e.value = s.look[e.dataset.l] });
+    var ll = $('#linklist'); ll.textContent = '';
+    s.links.forEach(function (l) {
+      var b = el('button', '', l.name);
+      b.onclick = function () { post('/openlink', {id: l.key}) };
+      ll.append(b);
+    });
     var lists = all('.list'); lists[0].textContent = ''; lists[1].textContent = '';
     s.links.forEach(function (l) {
       var d = el('div', 'item'), t = el('div'), x = el('button', '', 'Remove');
@@ -115,6 +149,22 @@ all('select[data-s]').forEach(function (sel) {
 all('select[data-v]').forEach(function (sel) {
   sel.onchange = function () { var q = {saver: 1}; q[sel.dataset.v] = sel.value; post('/show', q).then(load) };
 });
+all('[data-l]').forEach(function (e) {
+  e.onchange = function () { var q = {}; q[e.dataset.l] = e.value; post('/set', q).then(load) };
+});
+all('[data-k]').forEach(function (b) {
+  b.onclick = function () {
+    if (navigator.vibrate) navigator.vibrate(15);
+    post('/key', {do: b.dataset.k});
+  };
+});
+fetch(url('/apps')).then(function (r) { if (!r.ok) throw 0; return r.json() }).then(function (apps) {
+  apps.forEach(function (a) {
+    var b = el('button', '', a.name);
+    b.onclick = function () { post('/launch', {id: a.id}) };
+    $('#applist').append(b);
+  });
+}).catch(function () { say(LOST) });
 all('form').forEach(function (f) {
   f.onsubmit = function (e) {
     e.preventDefault();

@@ -90,19 +90,28 @@ class PhoneServer {
     private final String key;
     private ServerSocket socket;
 
+    private final int port;
+
+    /** A one-off server with a fresh code, for a screen that is showing its own QR code. */
     PhoneServer(Handler h) {
-        handler = h;
-        key = String.format("%08x", new SecureRandom().nextInt());
+        this(h, String.format("%08x", new SecureRandom().nextInt()), 0);
     }
 
-    /** Returns the address for the phone, or null if there is no network. */
-    String start() {
-        String ip = address();
-        if (ip == null) return null;
+    PhoneServer(Handler h, String key, int port) {
+        handler = h;
+        this.key = key;
+        this.port = port;
+    }
+
+    boolean listen() {
         try {
-            socket = new ServerSocket(0);
+            try {
+                socket = new ServerSocket(port);
+            } catch (IOException busy) {
+                socket = new ServerSocket(0);
+            }
         } catch (IOException e) {
-            return null;
+            return false;
         }
         final ServerSocket s = socket;
         new Thread() {
@@ -119,7 +128,18 @@ class PhoneServer {
                 }
             }
         }.start();
-        return "http://" + ip + ":" + s.getLocalPort() + "/?k=" + key;
+        return true;
+    }
+
+    /** The address for the phone, or null if there is no network. */
+    String url() {
+        String ip = address();
+        return ip == null ? null : "http://" + ip + ":" + socket.getLocalPort() + "/?k=" + key;
+    }
+
+    /** Listens and returns the address, or null if there is no network. */
+    String start() {
+        return listen() ? url() : null;
     }
 
     void stop() {

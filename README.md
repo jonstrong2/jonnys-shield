@@ -8,7 +8,7 @@ A custom home screen for the Nvidia Shield.
 3. Allow Downloader to install unknown apps when asked, then choose **Install**.
 
 ## Phone remote
-On the Shield, open **Phone remote** and scan the QR code. Both devices need to be on the same Wi-Fi. From your phone you can add photos, set up a slideshow, and add YouTube links and web apps.
+On the Shield, open **Phone remote** and scan the QR code, then add the page to your phone's home screen. It controls home, volume, playback, app launching and every customization. Arrows and OK work only on Jonny's Shield screens. Turn on the always-on service so it is available while you use other apps. Anyone with the code on your Wi-Fi can use it; **Customize > Phone remote > Disconnect all phones** makes a new one.
 
 ## Games
 Snake, Number Merge, Brick Breaker, Dodge and Memory Match, all played with the Shield remote. Hold **Back** to leave.
@@ -17,13 +17,13 @@ Snake, Number Merge, Brick Breaker, Dodge and Memory Match, all played with the 
 Open the app, choose **Customize > Turn on the 'always on' service**, then turn on **Jonny's Shield: always on**.
 
 ## Screensaver
-Open **Create screensaver**, choose the style, preview it, and set **Start after**. It starts by itself while the home screen is idle. **Also use in other apps** opens the Shield's own screensaver list, if it offers one.
+Open **Customize > Screensaver**, choose the style, preview it, and set **Start after**. It starts by itself while the home screen is idle. **Also use in other apps** opens the Shield's own screensaver list, if it offers one.
 
 ## Controller lag test
 Open **Games > Controller lag test** and scan the QR code with up to two phones on the same Wi-Fi.
 
 ## Animated backgrounds
-Prism, Nebula, Aurora, Synthwave, Aquarium, Fireflies and Digital rain. Set them in **Customize** for the home screen, and in **Create screensaver** for the screensaver.
+Prism, Nebula, Aurora, Synthwave, Aquarium, Fireflies and Digital rain. Set them in **Customize** for the home screen, and in **Customize > Screensaver** for the screensaver.
 
 ## Emulator
 **Customize > Emulator** opens RetroArch, or its Play Store page if it is not installed.

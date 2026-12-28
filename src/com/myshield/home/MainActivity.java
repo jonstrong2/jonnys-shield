@@ -45,7 +45,6 @@ public class MainActivity extends Activity {
     private Slideshow slides;
     private FrameLayout content;
     private final Set<String> fetching = new HashSet<String>();
-    private PhoneServer server;
     private Dialog phoneDialog;
     private String updateState = "Check";
     private boolean updating;
@@ -125,10 +124,14 @@ public class MainActivity extends Activity {
         f.addAction(Intent.ACTION_PACKAGE_CHANGED);
         f.addDataScheme("package");
         registerReceiver(packages, f);
+        Remote.onChange = new Runnable() {
+            public void run() { redraw(); }
+        };
     }
 
     @Override protected void onDestroy() {
         unregisterReceiver(packages);
+        Remote.onChange = null;
         super.onDestroy();
     }
 
@@ -139,6 +142,13 @@ public class MainActivity extends Activity {
         draw();
         slides.start();
         resetIdle();
+        Remote.start(this);
+        if (Remote.wantSaver) {
+            Remote.wantSaver = false;
+            idle.postDelayed(new Runnable() {
+                public void run() { if (resumed) showSaver(); }
+            }, 600);
+        }
         if (!prefs.contains("favs") && !picking) pickFavorites();
     }
 
@@ -376,9 +386,6 @@ public class MainActivity extends Activity {
         mine.addView(actionTile("#games", "\uD83C\uDFAE\nGames", width, new View.OnClickListener() {
             public void onClick(View v) { screen = GAMES; focusPkg = null; draw(); }
         }), tileParams(width));
-        mine.addView(actionTile("#saver", "\u2728\nCreate screensaver", width, new View.OnClickListener() {
-            public void onClick(View v) { screensaver(); }
-        }), tileParams(width));
         mine.addView(actionTile("#phone", "\uD83D\uDCF1\nPhone remote", width, new View.OnClickListener() {
             public void onClick(View v) { openPhone(); }
         }), tileParams(width));
@@ -557,10 +564,8 @@ public class MainActivity extends Activity {
     }
 
     private void openLink(JSONObject l) {
-        String type = l.optString("type");
-        if (type.equals(Link.WEB)) open(web("web").putExtra("url", l.optString("url")));
-        else if (type.equals(Link.CHANNEL)) openInYouTube(l.optString("url"));
-        else open(web("player").putExtra("id", l.optString("id")).putExtra("list", type.equals(Link.PLAYLIST)));
+        if (l.optString("type").equals(Link.CHANNEL)) openInYouTube(l.optString("url"));
+        else open(Remote.linkIntent(this, l));
     }
 
     private void openInYouTube(String url) {
@@ -661,8 +666,8 @@ public class MainActivity extends Activity {
 
     private void openPhone() {
         closePhone();
-        server = new PhoneServer(library);
-        String url = server.start();
+        if (!prefs.getBoolean("remote", true)) prefs.edit().putBoolean("remote", true).apply();
+        String url = Remote.start(this);
         if (url == null) {
             Toast.makeText(this, "Connect the Shield to your network first", Toast.LENGTH_LONG).show();
             return;
@@ -670,16 +675,14 @@ public class MainActivity extends Activity {
         ImageView code = new ImageView(this);
         code.setImageBitmap(qr(url));
         Panel panel = panel("Phone remote");
-        panel.view(code, dp(240), dp(240)).note("Scan with your phone camera, on the same Wi-Fi. Or type:\n" + url);
+        panel.view(code, dp(240), dp(240)).note("Scan with your phone camera, on the same Wi-Fi. Then add the page to your "
+                + "phone's home screen, so you don't need to scan again. Or type:\n" + url);
         phoneDialog = panel.dialog;
         panel.action("Done", new Runnable() {
             public void run() { phoneDialog.dismiss(); }
         });
         phoneDialog.setOnDismissListener(new DialogInterface.OnDismissListener() {
-            public void onDismiss(DialogInterface d) {
-                server.stop();
-                draw();
-            }
+            public void onDismiss(DialogInterface d) { draw(); }
         });
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         panel.show();
@@ -687,7 +690,6 @@ public class MainActivity extends Activity {
 
     private void closePhone() {
         if (phoneDialog != null) phoneDialog.dismiss();
-        if (server != null) server.stop();
         phoneDialog = null;
     }
 
@@ -860,25 +862,51 @@ public class MainActivity extends Activity {
         d.show();
     }
 
+    private Panel.Option sub(final Panel parent, final Runnable open) {
+        return new Panel.Option() {
+            public String value() { return "\u203A"; }
+            public void step(int d) { if (d == 0) open.run(); }
+        };
+    }
+
     private void customize() {
         final Panel panel = panel("Customize");
-        panel.section("Look");
-        panel.add("Title", new Panel.Option() {
-            public String value() { return prefs.getString("title", "Jonny's Shield"); }
+        panel.add("Look", sub(panel, new Runnable() {
+            public void run() { lookMenu(); }
+        }), false);
+        panel.add("Home screen", sub(panel, new Runnable() {
+            public void run() { homeMenu(); }
+        }), false);
+        panel.add("Screensaver", sub(panel, new Runnable() {
+            public void run() { screensaver(); }
+        }), false);
+        panel.add("Phone remote", sub(panel, new Runnable() {
+            public void run() { remoteMenu(); }
+        }), false);
+        panel.add("Emulator", new Panel.Option() {
+            public String value() { return emulator() == null ? "Get RetroArch" : "Open"; }
             public void step(int d) {
                 panel.dialog.dismiss();
-                editText("Title", "title", "Jonny's Shield");
+                openEmulator();
             }
         }, false);
-        panel.add("Second row name", new Panel.Option() {
-            public String value() { return shelfName(); }
+        panel.add("Update", new Panel.Option() {
+            public String value() { return updateState; }
             public void step(int d) {
                 panel.dialog.dismiss();
-                editText("Second row name", "shelf", "Playground");
+                update();
             }
         }, false);
-        panel.option("Background color", choice("bg", 0, BG_NAMES));
+        panel.note("Version " + versionName());
+        panel.show();
+    }
+
+    private void lookMenu() {
+        final Panel panel = panel("Look");
+        panel.section("Background");
         sceneRows(panel, "show_");
+        panel.option("Color", choice("bg", 0, BG_NAMES));
+        panel.section("Style");
         // the panel is rebuilt so it picks up the new highlight color
         panel.option("Highlight", new Panel.Option() {
             public String value() { return AC_NAMES[prefs.getInt("accent", 0)]; }
@@ -886,7 +914,7 @@ public class MainActivity extends Activity {
                 prefs.edit().putInt("accent", wrap(prefs.getInt("accent", 0) + (d == 0 ? 1 : d), AC.length)).apply();
                 draw();
                 panel.dialog.dismiss();
-                customize();
+                lookMenu();
             }
         });
         panel.option("Tile corners", choice("shape", 1, SHAPES));
@@ -899,46 +927,60 @@ public class MainActivity extends Activity {
         });
         panel.option("App names", toggle("names", true));
         panel.option("Clock", toggle("clock", true));
+        panel.show();
+    }
 
-        panel.section("Home");
+    private void homeMenu() {
+        final Panel panel = panel("Home screen");
         panel.action("Choose my apps", new Runnable() {
             public void run() {
                 panel.dialog.dismiss();
                 pickFavorites();
             }
         });
+        panel.action("Title", new Runnable() {
+            public void run() {
+                panel.dialog.dismiss();
+                editText("Title", "title", "Jonny's Shield");
+            }
+        });
+        panel.action("Second row name", new Runnable() {
+            public void run() {
+                panel.dialog.dismiss();
+                editText("Second row name", "shelf", "Playground");
+            }
+        });
         panel.option("Replace stock home", toggle("takeover", true));
+        panel.option("Stay awake on home", toggle("awake", false));
         panel.action("Always-on service", new Runnable() {
             public void run() { open(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); }
         });
+        panel.show();
+    }
 
-        panel.section("Screen");
-        panel.action("Create screensaver", new Runnable() {
+    private void remoteMenu() {
+        final Panel panel = panel("Phone remote");
+        panel.action("Show QR code", new Runnable() {
             public void run() {
                 panel.dialog.dismiss();
-                screensaver();
+                openPhone();
             }
         });
-        panel.option("Stay awake on home", toggle("awake", false));
-
-        panel.section("Games");
-        panel.add("Emulator", new Panel.Option() {
-            public String value() { return emulator() == null ? "Get RetroArch" : "Open"; }
+        panel.option("Remote", new Panel.Option() {
+            public String value() { return prefs.getBoolean("remote", true) ? "On" : "Off"; }
             public void step(int d) {
-                panel.dialog.dismiss();
-                openEmulator();
+                prefs.edit().putBoolean("remote", !prefs.getBoolean("remote", true)).apply();
+                Remote.start(MainActivity.this);
             }
-        }, false);
-
-        panel.section("About");
-        panel.add("Update", new Panel.Option() {
-            public String value() { return updateState; }
-            public void step(int d) {
-                panel.dialog.dismiss();
-                update();
+        });
+        panel.action("Disconnect all phones", new Runnable() {
+            public void run() {
+                Remote.newCode(MainActivity.this);
+                Remote.start(MainActivity.this);
+                toast("Done. Scan the new QR code to reconnect.");
             }
-        }, false);
-        panel.note("Version " + versionName());
+        });
+        panel.note("Anyone with the QR code who is on your Wi-Fi can use the remote.");
         panel.show();
     }
 

@@ -180,7 +180,30 @@ class Library implements PhoneServer.Handler {
             saver.put(SCENE[i], scene(true, i));
         }
         s.put("saver", saver).put("skip", new JSONArray(skipped()));
+        JSONObject look = new JSONObject();
+        for (String n : NUMBERS) look.put(n, prefs.getInt(n, n.equals("cols") ? 5 : n.equals("shape") ? 1 : n.equals("saver_after") ? 5 : 0));
+        for (String n : SWITCHES) look.put(n, prefs.getBoolean(n, !n.equals("awake")) ? 1 : 0);
+        look.put("title", prefs.getString("title", "Jonny's Shield")).put("shelf", prefs.getString("shelf", "Playground"));
+        s.put("look", look);
         return s.toString();
+    }
+
+    private static final String[] NUMBERS = {"bg", "accent", "shape", "cols", "saver_after"};
+    private static final int[][] LIMITS = {{0, 6}, {0, 6}, {0, 2}, {3, 7}, {0, 60}};
+    private static final String[] SWITCHES = {"names", "clock", "takeover", "awake"};
+
+    private void set(Map<String, String> q) {
+        SharedPreferences.Editor e = prefs.edit();
+        for (int i = 0; i < NUMBERS.length; i++) {
+            String v = q.get(NUMBERS[i]);
+            if (v != null) e.putInt(NUMBERS[i], Math.max(LIMITS[i][0], Math.min(LIMITS[i][1], Integer.parseInt(v))));
+        }
+        for (String n : SWITCHES) if (q.containsKey(n)) e.putBoolean(n, q.get(n).equals("1"));
+        for (String n : new String[]{"title", "shelf"}) {
+            String v = q.get(n);
+            if (v != null && !v.trim().isEmpty()) e.putString(n, v.trim().substring(0, Math.min(40, v.trim().length())));
+        }
+        e.apply();
     }
 
     /** Called from the phone server's threads. */
@@ -210,6 +233,8 @@ class Library implements PhoneServer.Handler {
                     if (q.containsKey(name)) e.putInt(prefix + name, Math.max(0, Math.min(3600, Integer.parseInt(q.get(name)))));
                 }
                 e.apply();
+            } else if (path.equals("/set")) {
+                set(q);
             } else if (path.equals("/saverpick")) {
                 Set<String> skip = skipped();
                 if (!skip.remove(q.get("id")) && photo(q.get("id")) != null) skip.add(q.get("id"));
