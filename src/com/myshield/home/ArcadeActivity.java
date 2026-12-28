@@ -28,7 +28,7 @@ public class ArcadeActivity extends Activity {
     private final Map<PhoneServer.Phone, String> phones = new HashMap<PhoneServer.Phone, String>();
     private final Map<String, Float> last = new HashMap<String, Float>();
     private int joined;
-    private boolean kid;  // Elsie's game: it talks, and Back must be held to leave
+    private boolean kid;  // the kids' games: they talk, and Back must be held to leave
     private Voice voice;
 
     @Override protected void onCreate(Bundle b) {
@@ -43,7 +43,7 @@ public class ArcadeActivity extends Activity {
         setContentView(web);
         String game = getIntent().getStringExtra("game");
         if (game == null) game = "drift";
-        kid = game.equals("elsie");
+        kid = game.equals("elsie") || game.equals("eleanor");
         if (kid) {
             voice = new Voice(this);
             web.addJavascriptInterface(voice, "TV");

@@ -482,7 +482,16 @@ public class MainActivity extends Activity {
     }
 
     private void drawGames(LinearLayout page, int width) {
-        LinearLayout little = addRow(page, "For little ones");
+        LinearLayout big = addRow(page, "Adventures");
+        big.addView(actionTile("#eleanor", "\uD83C\uDF80\nEleanor\u2019s Crib Life Adventure", width, new View.OnClickListener() {
+            public void onClick(View v) {
+                open(new Intent(MainActivity.this, ArcadeActivity.class).putExtra("game", "eleanor"));
+            }
+        }), tileParams(width));
+        page.addView(heading("For little ones"));
+        LinearLayout little = new LinearLayout(this);
+        little.setClipChildren(false);
+        page.addView(little);
         little.addView(actionTile("#elsie", "\uD83C\uDF08\nElsie\u2019s Number Blocks", width, new View.OnClickListener() {
             public void onClick(View v) {
                 open(new Intent(MainActivity.this, ArcadeActivity.class).putExtra("game", "elsie"));
