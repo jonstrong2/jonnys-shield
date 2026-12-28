@@ -1,0 +1,49 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#0b1020;color:#fff;font-family:sans-serif}
+canvas{position:fixed;inset:0;width:100%;height:100%}
+.card{position:fixed;top:2vh;width:28vw;background:#171d33e6;border-radius:1.5vw;padding:1.2vw;text-align:center;font-size:1.6vw}
+#c0{left:2vw;border-top:.5vw solid #76b900}#c1{right:2vw;border-top:.5vw solid #38bdf8}
+.card b{display:block;font-size:4vw}
+#join{position:fixed;left:50%;bottom:4vh;transform:translateX(-50%);text-align:center;font-size:1.4vw;color:#9aa4c4}
+#join img{display:block;width:16vw;margin:0 auto 1vh;border-radius:1vw}
+</style>
+<canvas></canvas>
+<div class="card" id="c0"></div><div class="card" id="c1"></div>
+<div id="join">Starting...</div>
+<script>
+var canvas = document.querySelector('canvas'), c = canvas.getContext('2d');
+canvas.width = 960; canvas.height = 540;
+var P = [0, 1].map(function (i) { return {on: false, x: 320 + i * 320, y: 270, vx: 0, vy: 0, list: [], flash: 0} });
+function card(i) {
+  var p = P[i], el = document.getElementById('c' + i), name = 'Player ' + (i + 1);
+  if (!p.on) { el.innerHTML = name + '<b>-</b>Scan to join'; return }
+  if (!p.list.length) { el.innerHTML = name + '<b>...</b>Measuring'; return }
+  var sorted = p.list.slice().sort(function (a, b) { return a - b }), mid = sorted[sorted.length >> 1], worst = sorted[sorted.length - 1];
+  var verdict = mid < 40 ? 'Great: fast games should work' : mid < 90 ? 'Good: most games should work' : 'Slow: stick to turn-based games';
+  el.innerHTML = name + '<b>' + mid + ' ms</b>now ' + p.list[p.list.length - 1] + ' &middot; worst ' + worst + '<br>' + verdict;
+}
+function join(i, on) { P[i].on = on; P[i].list = []; P[i].vx = P[i].vy = 0; card(i) }
+function move(i, x, y) { P[i].vx = x; P[i].vy = y }
+function press(i) { P[i].flash = 0.3 }
+function delay(i, ms) { var l = P[i].list; l.push(ms); if (l.length > 40) l.shift(); card(i) }
+function invite(picture, url) {
+  var j = document.getElementById('join'); j.innerHTML = '<img><span></span>';
+  j.firstChild.src = picture; j.lastChild.textContent = 'Same Wi-Fi: scan, or type ' + url + ' \u00b7 Back to leave';
+}
+function noNetwork() { document.getElementById('join').textContent = 'Connect the Shield to your network, then open this again.' }
+card(0); card(1);
+var last = 0;
+requestAnimationFrame(function frame(t) {
+  var dt = Math.min(0.05, (t - last) / 1000 || 0); last = t;
+  c.clearRect(0, 0, 960, 540);
+  P.forEach(function (p, i) {
+    if (!p.on) return;
+    p.x = Math.max(20, Math.min(940, p.x + p.vx * 450 * dt)); p.y = Math.max(20, Math.min(520, p.y + p.vy * 450 * dt));
+    p.flash = Math.max(0, p.flash - dt);
+    c.fillStyle = p.flash ? '#fff' : ['#76b900', '#38bdf8'][i];
+    c.beginPath(); c.arc(p.x, p.y, p.flash ? 34 : 20, 0, 7); c.fill();
+  });
+  requestAnimationFrame(frame);
+});
+</script>

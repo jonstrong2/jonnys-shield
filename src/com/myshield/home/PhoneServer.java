@@ -2,8 +2,11 @@ package com.myshield.home;
 
 import java.io.*;
 import java.net.*;
+import java.nio.charset.Charset;
+import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.util.*;
+import java.util.concurrent.*;
 
 /** Tiny web server for the phone page. Runs only while the QR code is on screen. */
 class PhoneServer {
@@ -30,6 +33,57 @@ class PhoneServer {
     interface Handler {
         Reply handle(boolean post, String path, Map<String, String> query, byte[] body);
     }
+
+    /** An open two-way connection to a phone, for controllers. */
+    static class Phone {
+        private final Socket socket;
+        private final OutputStream out;
+        private final ExecutorService writer = Executors.newSingleThreadExecutor();
+
+        private Phone(Socket s) throws IOException {
+            socket = s;
+            out = s.getOutputStream();
+        }
+
+        /** Safe to call from any thread. */
+        void send(final String text) { frame(1, text.getBytes(Charset.forName("UTF-8"))); }
+
+        private void frame(final int opcode, final byte[] data) {
+            if (data.length > 125 || writer.isShutdown()) return;
+            try {
+                writer.execute(new Runnable() {
+                    public void run() {
+                        try {
+                            byte[] f = new byte[data.length + 2];
+                            f[0] = (byte) (0x80 | opcode);
+                            f[1] = (byte) data.length;
+                            System.arraycopy(data, 0, f, 2, data.length);
+                            out.write(f);
+                            out.flush();
+                        } catch (IOException e) {
+                            close();
+                        }
+                    }
+                });
+            } catch (RejectedExecutionException ignored) {
+                // closing
+            }
+        }
+
+        void close() {
+            writer.shutdown();
+            try { socket.close(); } catch (IOException ignored) {}
+        }
+    }
+
+    interface Live {
+        void opened(Phone p);
+        void message(Phone p, String text);
+        void closed(Phone p);
+    }
+
+    Live live;
+    private final Set<Phone> phones = Collections.synchronizedSet(new HashSet<Phone>());
 
     private static final int MAX = 8 * 1024 * 1024;
     private final Handler handler;
@@ -70,6 +124,7 @@ class PhoneServer {
 
     void stop() {
         try { if (socket != null) socket.close(); } catch (IOException ignored) {}
+        for (Phone p : new ArrayList<Phone>(phones)) p.close();
     }
 
     private static String address() {
@@ -101,6 +156,53 @@ class PhoneServer {
         return b.toString();
     }
 
+    /** The WebSocket protocol: small text messages both ways until either side leaves. */
+    private void talk(Socket c, InputStream raw, String clientKey) throws Exception {
+        c.setTcpNoDelay(true);
+        c.setSoTimeout(10000);  // phones send several messages a second
+        byte[] hash = MessageDigest.getInstance("SHA-1")
+                .digest((clientKey + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").getBytes("US-ASCII"));
+        OutputStream o = c.getOutputStream();
+        o.write(("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+                + "Sec-WebSocket-Accept: " + base64(hash) + "\r\n\r\n").getBytes("US-ASCII"));
+        o.flush();
+        DataInputStream in = new DataInputStream(raw);
+        Phone phone = new Phone(c);
+        phones.add(phone);
+        try {
+            live.opened(phone);
+            while (true) {
+                int opcode = in.readUnsignedByte() & 0x0F;
+                int second = in.readUnsignedByte();
+                int length = second & 0x7F;
+                if (length == 126) length = in.readUnsignedShort();
+                if ((second & 0x80) == 0 || length == 127 || length > 4096) return;
+                byte[] mask = new byte[4], data = new byte[length];
+                in.readFully(mask);
+                in.readFully(data);
+                for (int i = 0; i < length; i++) data[i] ^= mask[i % 4];
+                if (opcode == 8) return;
+                if (opcode == 9) phone.frame(10, data);
+                if (opcode == 1) live.message(phone, new String(data, "UTF-8"));
+            }
+        } finally {
+            phones.remove(phone);
+            phone.close();
+            live.closed(phone);
+        }
+    }
+
+    static String base64(byte[] b) {
+        String abc = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+        StringBuilder s = new StringBuilder();
+        for (int i = 0; i < b.length; i += 3) {
+            int n = (b[i] & 255) << 16 | (i + 1 < b.length ? (b[i + 1] & 255) << 8 : 0) | (i + 2 < b.length ? b[i + 2] & 255 : 0);
+            s.append(abc.charAt(n >> 18)).append(abc.charAt(n >> 12 & 63))
+             .append(i + 1 < b.length ? abc.charAt(n >> 6 & 63) : '=').append(i + 2 < b.length ? abc.charAt(n & 63) : '=');
+        }
+        return s.toString();
+    }
+
     private void serve(Socket c) {
         try {
             c.setSoTimeout(15000);
@@ -108,9 +210,10 @@ class PhoneServer {
             String[] req = line(in).split(" ");
             if (req.length < 2) return;
             int length = 0;
-            String h;
+            String h, upgrade = null;
             for (int i = 0; i < 100 && !(h = line(in)).isEmpty(); i++) {
                 if (h.toLowerCase().startsWith("content-length:")) length = Integer.parseInt(h.substring(15).trim());
+                if (h.toLowerCase().startsWith("sec-websocket-key:")) upgrade = h.substring(18).trim();
             }
             int q = req[1].indexOf('?');
             String path = q < 0 ? req[1] : req[1].substring(0, q);
@@ -120,6 +223,10 @@ class PhoneServer {
                     int eq = pair.indexOf('=');
                     if (eq > 0) query.put(pair.substring(0, eq), URLDecoder.decode(pair.substring(eq + 1), "UTF-8"));
                 }
+            }
+            if (upgrade != null && live != null && key.equals(query.get("k"))) {
+                talk(c, in, upgrade);
+                return;
             }
             Reply r;
             if (!key.equals(query.get("k"))) {

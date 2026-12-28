@@ -493,6 +493,10 @@ public class MainActivity extends Activity {
                 }
             }), tileParams(width));
         }
+        LinearLayout extra = addRow(page, "Two phones");
+        extra.addView(actionTile("#lag", "Controller lag test", width, new View.OnClickListener() {
+            public void onClick(View v) { open(new Intent(MainActivity.this, LagActivity.class)); }
+        }), tileParams(width));
     }
 
     private Intent web(String mode) {
@@ -687,7 +691,7 @@ public class MainActivity extends Activity {
         phoneDialog = null;
     }
 
-    private Bitmap qr(String s) {
+    static Bitmap qr(String s) {
         try {
             Map<EncodeHintType, Object> hints = new HashMap<EncodeHintType, Object>();
             hints.put(EncodeHintType.MARGIN, 2);

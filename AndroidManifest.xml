@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.myshield.home" android:versionCode="6" android:versionName="1.5">
+    package="com.myshield.home" android:versionCode="7" android:versionName="1.6">
   <uses-sdk android:minSdkVersion="23" android:targetSdkVersion="30"/>
   <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"/>
   <uses-permission android:name="android.permission.INTERNET"/>
@@ -23,6 +23,9 @@
       </intent-filter>
     </activity>
     <activity android:name=".WebActivity" android:exported="false" android:screenOrientation="landscape"
+        android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|uiMode"
+        android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen"/>
+    <activity android:name=".LagActivity" android:exported="false" android:screenOrientation="landscape"
         android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|uiMode"
         android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen"/>
     <service android:name=".Screensaver" android:exported="true" android:label="@string/app_name"

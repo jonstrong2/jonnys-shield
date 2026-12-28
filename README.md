@@ -19,6 +19,9 @@ Open the app, choose **Customize > Turn on the 'always on' service**, then turn 
 ## Screensaver
 Open **Create screensaver**, choose the style, preview it, and set **Start after**. It starts by itself while the home screen is idle. **Also use in other apps** opens the Shield's own screensaver list, if it offers one.
 
+## Controller lag test
+Open **Games > Controller lag test** and scan the QR code with up to two phones on the same Wi-Fi.
+
 ## Updates
 Choose **Customize > Update**, then confirm **Install**.
 
