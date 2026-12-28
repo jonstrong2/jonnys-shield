@@ -30,7 +30,7 @@ function connect() {
   ws.onopen = function () { dirty = true };
   ws.onmessage = function (e) {
     var w = e.data.split(' ');
-    if (w[0] === 'you') $('who').textContent = 'Connected. Press A to join.';
+    if (w[0] === 'you') $('who').textContent = 'Connected. Press A to play.';
     if (w[0] === 'full') $('who').textContent = 'Too many phones are connected';
   };
   ws.onclose = function () { $('who').textContent = 'Disconnected. Is the game still on the TV?'; setTimeout(connect, 1500) };

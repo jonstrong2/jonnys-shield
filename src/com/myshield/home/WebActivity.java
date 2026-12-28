@@ -5,12 +5,10 @@ import android.content.Intent;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
-import android.speech.tts.TextToSpeech;
 import android.view.KeyEvent;
 import android.view.WindowManager;
 import android.webkit.*;
 import android.widget.Toast;
-import java.util.Locale;
 
 /** Full screen page: your web apps, the built-in games and the YouTube player. */
 public class WebActivity extends Activity {
@@ -18,17 +16,7 @@ public class WebActivity extends Activity {
     private WebView web;
     private String mode;  // "web", "game" or "player"
     private boolean kid;  // the little ones' game: Back must be held, so a stray press doesn't leave
-    private TextToSpeech voice;
-    private volatile boolean voiceReady;
-    private volatile String waiting;
-
-    /** What the counting game calls to talk. */
-    public class Voice {
-        @JavascriptInterface public void say(String text) {
-            if (voiceReady) voice.speak(text, TextToSpeech.QUEUE_FLUSH, null);
-            else waiting = text;
-        }
-    }
+    private Voice voice;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -46,16 +34,8 @@ public class WebActivity extends Activity {
         String url = getIntent().getStringExtra("url");
         kid = "game".equals(mode) && (GAMES + "buddies.html").equals(url);
         if (kid) {  // only our own bundled page gets the voice
-            voice = new TextToSpeech(this, new TextToSpeech.OnInitListener() {
-                public void onInit(int status) {
-                    if (status != TextToSpeech.SUCCESS) return;
-                    voice.setLanguage(Locale.US);
-                    voice.setSpeechRate(0.9f);
-                    voiceReady = true;
-                    if (waiting != null) voice.speak(waiting, TextToSpeech.QUEUE_FLUSH, null);
-                }
-            });
-            web.addJavascriptInterface(new Voice(), "TV");
+            voice = new Voice(this);
+            web.addJavascriptInterface(voice, "TV");
         }
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView v, String url) {
@@ -146,7 +126,7 @@ public class WebActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
-        if (voice != null) voice.shutdown();
+        if (voice != null) voice.stop();
         web.destroy();
         super.onDestroy();
     }

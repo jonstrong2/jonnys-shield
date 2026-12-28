@@ -483,6 +483,11 @@ public class MainActivity extends Activity {
 
     private void drawGames(LinearLayout page, int width) {
         LinearLayout little = addRow(page, "For little ones");
+        little.addView(actionTile("#elsie", "\uD83C\uDF08\nElsie\u2019s Number Blocks", width, new View.OnClickListener() {
+            public void onClick(View v) {
+                open(new Intent(MainActivity.this, ArcadeActivity.class).putExtra("game", "elsie"));
+            }
+        }), tileParams(width));
         little.addView(actionTile("gamebuddies", "\uD83E\uDDF1\nBlock Buddies", width, new View.OnClickListener() {
             public void onClick(View v) { open(web("game").putExtra("url", WebActivity.GAMES + "buddies.html")); }
         }), tileParams(width));

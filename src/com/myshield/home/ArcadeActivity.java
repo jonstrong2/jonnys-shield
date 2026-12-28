@@ -28,6 +28,8 @@ public class ArcadeActivity extends Activity {
     private final Map<PhoneServer.Phone, String> phones = new HashMap<PhoneServer.Phone, String>();
     private final Map<String, Float> last = new HashMap<String, Float>();
     private int joined;
+    private boolean kid;  // Elsie's game: it talks, and Back must be held to leave
+    private Voice voice;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -39,6 +41,13 @@ public class ArcadeActivity extends Activity {
         s.setDomStorageEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
         setContentView(web);
+        String game = getIntent().getStringExtra("game");
+        if (game == null) game = "drift";
+        kid = game.equals("elsie");
+        if (kid) {
+            voice = new Voice(this);
+            web.addJavascriptInterface(voice, "TV");
+        }
 
         server = new PhoneServer(new PhoneServer.Handler() {
             public PhoneServer.Reply handle(boolean post, String path, Map<String, String> q, byte[] body) {
@@ -64,7 +73,7 @@ public class ArcadeActivity extends Activity {
                 js("invite('data:image/png;base64," + Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP) + "','" + url + "')");
             }
         });
-        web.loadUrl(WebActivity.GAMES + "drift.html");
+        web.loadUrl(WebActivity.GAMES + game + ".html");
         web.requestFocus();
     }
 
@@ -145,6 +154,7 @@ public class ArcadeActivity extends Activity {
         // the right trigger works as an accelerator too
         float trigger = Math.max(e.getAxisValue(MotionEvent.AXIS_RTRIGGER), e.getAxisValue(MotionEvent.AXIS_GAS));
         send(id, "gas", trigger > 0.3f ? 1 : 0);
+        send(id, "cx", stick(e.getAxisValue(MotionEvent.AXIS_Z), 0));  // right stick turns the view
         return true;
     }
 
@@ -157,6 +167,7 @@ public class ArcadeActivity extends Activity {
         int code = e.getKeyCode();
         boolean down = e.getAction() == KeyEvent.ACTION_DOWN;
         if (code == KeyEvent.KEYCODE_BACK) {
+            if (kid && down && e.getRepeatCount() > 0) finish();  // held: a grown-up wants out
             if (!down) {
                 web.evaluateJavascript("back()", new ValueCallback<String>() {
                     public void onReceiveValue(String v) {
@@ -205,6 +216,7 @@ public class ArcadeActivity extends Activity {
 
     @Override protected void onDestroy() {
         server.stop();
+        if (voice != null) voice.stop();
         web.destroy();
         super.onDestroy();
     }
