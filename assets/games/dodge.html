@@ -1,0 +1,20 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body><script src="common.js"></script><script>
+var lane, rocks, gap, time, X = 330, S = 110;
+start({id: 'dodge', title: 'Dodge', help: 'Left and right to avoid the falling blocks.',
+  reset: function () { lane = 2; rocks = []; gap = 0; time = 0 },
+  key: function (k) { if (k === 'left') lane = Math.max(0, lane - 1); if (k === 'right') lane = Math.min(4, lane + 1) },
+  update: function (dt) {
+    time += dt; gap -= dt;
+    var speed = 220 + time * 8;
+    if (gap <= 0) { rocks.push({lane: Math.random() * 5 | 0, y: -60}); gap = Math.max(0.24, 150 / speed) }
+    rocks.forEach(function (r) { r.y += speed * dt });
+    if (rocks.some(function (r) { return r.lane === lane && r.y > 420 && r.y < 505 })) finish('Ouch!');
+    rocks = rocks.filter(function (r) { return r.y < H });
+    score = Math.floor(time);
+  },
+  draw: function () {
+    for (var i = 0; i < 5; i++) box(X + i * S + 3, 0, S - 6, H, '#111730', 0);
+    rocks.forEach(function (r) { box(X + r.lane * S + 25, r.y, 60, 50, '#d63c55') });
+    box(X + lane * S + 25, 455, 60, 60, '#76b900', 30);
+  }});
+</script>

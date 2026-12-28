@@ -1,0 +1,36 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body><script src="common.js"></script><script>
+var g, X = 230, Y = 20, S = 125;
+var colors = ['#2a3150', '#3b4a7a', '#4664a8', '#2f8f83', '#3f9a4c', '#76b900', '#b7a400', '#d98a00', '#e0602a', '#d63c55', '#b5409e', '#7b4fd1'];
+function add() {
+  var free = [];
+  g.forEach(function (v, i) { if (!v) free.push(i) });
+  if (free.length) g[free[Math.random() * free.length | 0]] = Math.random() < 0.9 ? 2 : 4;
+}
+function lane(k, n) {
+  return [0, 1, 2, 3].map(function (i) { return k === 'left' ? n * 4 + i : k === 'right' ? n * 4 + 3 - i : k === 'up' ? i * 4 + n : (3 - i) * 4 + n });
+}
+function move(k) {
+  var moved = false;
+  for (var n = 0; n < 4; n++) {
+    var ids = lane(k, n), v = ids.map(function (i) { return g[i] }).filter(Boolean), out = [];
+    for (var i = 0; i < v.length; i++) {
+      if (v[i] === v[i + 1]) { out.push(v[i] * 2); score += v[i] * 2; i++ } else out.push(v[i]);
+    }
+    ids.forEach(function (id, j) { if (g[id] !== (out[j] || 0)) moved = true; g[id] = out[j] || 0 });
+  }
+  return moved;
+}
+function stuck() {
+  return g.every(function (v, i) { return v && !(i % 4 < 3 && g[i + 1] === v) && g[i + 4] !== v });
+}
+start({id: 'merge', title: 'Number Merge', help: 'Arrows slide. Matching numbers join.',
+  reset: function () { g = []; for (var i = 0; i < 16; i++) g.push(0); add(); add() },
+  key: function (k, repeat) { if (k !== 'ok' && !repeat && move(k)) { add(); if (stuck()) finish('No more moves') } },
+  draw: function () {
+    g.forEach(function (v, i) {
+      var x = X + i % 4 * S, y = Y + (i / 4 | 0) * S, n = v ? Math.min(11, Math.log2(v)) : 0;
+      box(x + 5, y + 5, S - 10, S - 10, colors[n], 14);
+      if (v) words(v, x + S / 2, y + S / 2, v > 999 ? 34 : 44);
+    });
+  }});
+</script>

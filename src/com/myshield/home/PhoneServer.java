@@ -3,13 +3,32 @@ package com.myshield.home;
 import java.io.*;
 import java.net.*;
 import java.security.SecureRandom;
-import java.util.Enumeration;
+import java.util.*;
 
-/** Tiny web page for the phone. Runs only while the QR code is on screen. */
+/** Tiny web server for the phone page. Runs only while the QR code is on screen. */
 class PhoneServer {
+    static class Reply {
+        final int code;
+        final String type;
+        final byte[] body;
+
+        Reply(int code, String type, byte[] body) {
+            this.code = code;
+            this.type = type;
+            this.body = body;
+        }
+
+        static Reply text(int code, String s) {
+            try {
+                return new Reply(code, "text/plain; charset=utf-8", s.getBytes("UTF-8"));
+            } catch (UnsupportedEncodingException e) {
+                throw new IllegalStateException(e);
+            }
+        }
+    }
+
     interface Handler {
-        boolean setWallpaper(byte[] jpeg);
-        void clearWallpaper();
+        Reply handle(boolean post, String path, Map<String, String> query, byte[] body);
     }
 
     private static final int MAX = 8 * 1024 * 1024;
@@ -77,7 +96,7 @@ class PhoneServer {
         int c;
         while ((c = in.read()) != -1 && c != '\n') {
             if (c != '\r') b.append((char) c);
-            if (b.length() > 4096) throw new IOException("line too long");
+            if (b.length() > 8192) throw new IOException("line too long");
         }
         return b.toString();
     }
@@ -93,53 +112,34 @@ class PhoneServer {
             for (int i = 0; i < 100 && !(h = line(in)).isEmpty(); i++) {
                 if (h.toLowerCase().startsWith("content-length:")) length = Integer.parseInt(h.substring(15).trim());
             }
-            if (!req[1].endsWith("?k=" + key)) {
-                reply(c, "403 Forbidden", "Scan the QR code on your TV again.");
-            } else if (req[0].equals("GET")) {
-                reply(c, "200 OK", PAGE);
-            } else if (req[1].startsWith("/clear")) {
-                handler.clearWallpaper();
-                reply(c, "200 OK", "Wallpaper removed.");
-            } else if (length > 0 && length <= MAX) {
+            int q = req[1].indexOf('?');
+            String path = q < 0 ? req[1] : req[1].substring(0, q);
+            Map<String, String> query = new HashMap<String, String>();
+            if (q >= 0) {
+                for (String pair : req[1].substring(q + 1).split("&")) {
+                    int eq = pair.indexOf('=');
+                    if (eq > 0) query.put(pair.substring(0, eq), URLDecoder.decode(pair.substring(eq + 1), "UTF-8"));
+                }
+            }
+            Reply r;
+            if (!key.equals(query.get("k"))) {
+                r = Reply.text(403, "Scan the QR code on your TV again.");
+            } else if (length < 0 || length > MAX) {
+                r = Reply.text(413, "That picture is too big.");
+            } else {
                 byte[] body = new byte[length];
                 new DataInputStream(in).readFully(body);
-                if (handler.setWallpaper(body)) reply(c, "200 OK", "Done! Look at your TV.");
-                else reply(c, "400 Bad Request", "That picture could not be used.");
-            } else {
-                reply(c, "400 Bad Request", "That picture is too big.");
+                r = handler.handle(req[0].equals("POST"), path, query, body);
             }
+            OutputStream o = c.getOutputStream();
+            o.write(("HTTP/1.1 " + r.code + " OK\r\nContent-Type: " + r.type + "\r\nContent-Length: " + r.body.length
+                    + "\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n").getBytes("US-ASCII"));
+            o.write(r.body);
+            o.flush();
         } catch (Exception ignored) {
-            // a dropped connection only affects this one request
+            // a dropped or odd request only affects itself
         } finally {
             try { c.close(); } catch (IOException ignored) {}
         }
     }
-
-    private static void reply(Socket c, String status, String body) throws IOException {
-        byte[] b = body.getBytes("UTF-8");
-        OutputStream o = c.getOutputStream();
-        o.write(("HTTP/1.1 " + status + "\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: "
-                + b.length + "\r\nConnection: close\r\n\r\n").getBytes("US-ASCII"));
-        o.write(b);
-        o.flush();
-    }
-
-    private static final String PAGE =
-        "<!doctype html><meta name=viewport content='width=device-width,initial-scale=1'><title>Jonny's Shield</title>"
-      + "<style>body{font-family:sans-serif;background:#0b1020;color:#fff;text-align:center;padding:24px}"
-      + "label,button{display:block;width:100%;box-sizing:border-box;margin:16px 0;padding:18px;border:0;border-radius:14px;"
-      + "font-size:18px;background:#76b900;color:#000}button{background:#2a3150;color:#fff}"
-      + "img{max-width:100%;border-radius:14px}input{display:none}</style>"
-      + "<h2>Jonny's Shield</h2><label>Choose a wallpaper<input type=file id=f accept='image/*'></label>"
-      + "<img id=p><p id=s></p><button id=x>Remove wallpaper</button><script>"
-      + "var k=location.search,s=document.getElementById('s');"
-      + "function send(u,b){fetch(u+k,{method:'POST',body:b}).then(function(r){return r.text()})"
-      + ".then(function(t){s.textContent=t}).catch(function(){s.textContent='Could not reach the TV. Is the QR code still showing?'})}"
-      + "document.getElementById('f').onchange=function(e){var file=e.target.files[0];if(!file)return;s.textContent='Sending...';"
-      + "var i=new Image();i.onload=function(){var r=Math.min(1,1920/i.width,1920/i.height),c=document.createElement('canvas');"
-      + "c.width=i.width*r;c.height=i.height*r;c.getContext('2d').drawImage(i,0,0,c.width,c.height);"
-      + "document.getElementById('p').src=c.toDataURL('image/jpeg',.6);"
-      + "c.toBlob(function(b){send('/wallpaper',b)},'image/jpeg',.9)};"
-      + "i.onerror=function(){s.textContent='Your phone could not open that picture.'};i.src=URL.createObjectURL(file)};"
-      + "document.getElementById('x').onclick=function(){send('/clear')};</script>";
 }

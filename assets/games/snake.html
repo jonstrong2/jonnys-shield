@@ -1,0 +1,23 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body><script src="common.js"></script><script>
+var N = 20, M = 18, S = 28, X = 280, Y = 18, snake, dir, turns, food, wait;
+function drop() { do { food = [Math.random() * N | 0, Math.random() * M | 0] } while (hit(food, snake)) }
+function hit(p, list) { return list.some(function (s) { return s[0] === p[0] && s[1] === p[1] }) }
+start({id: 'snake', title: 'Snake', help: 'Arrows steer. Eat the dots.',
+  reset: function () { snake = [[5, 9], [4, 9], [3, 9]]; dir = [1, 0]; turns = []; wait = 0; drop() },
+  key: function (k) {
+    var d = {up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0]}[k], prev = turns.length ? turns[turns.length - 1] : dir;
+    if (d && turns.length < 2 && d[0] !== -prev[0] && d[1] !== -prev[1]) turns.push(d);
+  },
+  update: function (dt) {
+    wait += dt; if (wait < Math.max(0.07, 0.16 - score * 0.003)) return; wait = 0;
+    if (turns.length) dir = turns.shift();
+    var h = [snake[0][0] + dir[0], snake[0][1] + dir[1]], eat = h[0] === food[0] && h[1] === food[1];
+    if (h[0] < 0 || h[1] < 0 || h[0] >= N || h[1] >= M || hit(h, eat ? snake : snake.slice(0, -1))) return finish('Game over');
+    snake.unshift(h); if (eat) { score++; drop() } else snake.pop();
+  },
+  draw: function () {
+    box(X, Y, N * S, M * S, '#171d33');
+    box(X + food[0] * S + 4, Y + food[1] * S + 4, S - 8, S - 8, '#ffc53d', 10);
+    snake.forEach(function (s, i) { box(X + s[0] * S + 1, Y + s[1] * S + 1, S - 2, S - 2, i ? '#5c9100' : '#76b900', 6) });
+  }});
+</script>

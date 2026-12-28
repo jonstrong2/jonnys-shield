@@ -7,8 +7,11 @@ A custom home screen for the Nvidia Shield.
 2. In Downloader, enter: `https://raw.githubusercontent.com/jonstrong2/jonnys-shield/main/JonnysShield.apk`
 3. Allow Downloader to install unknown apps when asked, then choose **Install**.
 
-## Wallpaper from your phone
-On the Shield, open **Wallpaper from phone** and scan the QR code. Both devices need to be on the same Wi-Fi.
+## Phone remote
+On the Shield, open **Phone remote** and scan the QR code. Both devices need to be on the same Wi-Fi. From your phone you can add photos, set up a slideshow, and add YouTube links and web apps.
+
+## Games
+Snake, Number Merge, Brick Breaker, Dodge and Memory Match, all played with the Shield remote. Hold **Back** to leave.
 
 ## Make it always on
 Open the app, choose **Customize > Turn on the 'always on' service**, then turn on **Jonny's Shield: always on**.

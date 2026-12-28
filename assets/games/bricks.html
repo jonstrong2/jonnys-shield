@@ -1,0 +1,36 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body><script src="common.js"></script><script>
+var paddle, ball, bricks, lives, push, L = 220, R = 940;
+function serve() { paddle = 580; ball = {x: 580, y: 440, vx: 190, vy: -300} ; push = 0 }
+function build() {
+  bricks = [];
+  for (var y = 0; y < 5; y++) for (var x = 0; x < 9; x++) bricks.push({x: L + 9 + x * 79, y: 40 + y * 32, color: ['#d63c55', '#d98a00', '#b7a400', '#76b900', '#4664a8'][y]});
+}
+start({id: 'bricks', title: 'Brick Breaker', help: 'Hold left or right to move the paddle.',
+  reset: function () { lives = 3; build(); serve() },
+  key: function (k) {
+    if (k === 'left' || k === 'right') { paddle += k === 'left' ? -34 : 34; push = 0.12 * (k === 'left' ? -1 : 1) }
+    paddle = Math.max(L + 65, Math.min(R - 65, paddle));
+  },
+  update: function (dt) {
+    // keep gliding briefly so holding a direction feels smooth
+    if (push) { var s = Math.sign(push); paddle = Math.max(L + 65, Math.min(R - 65, paddle + s * 260 * dt)); push -= s * dt; if (Math.sign(push) !== s) push = 0 }
+    ball.x += ball.vx * dt; ball.y += ball.vy * dt;
+    if (ball.x < L + 9) { ball.x = L + 9; ball.vx = Math.abs(ball.vx) }
+    if (ball.x > R - 9) { ball.x = R - 9; ball.vx = -Math.abs(ball.vx) }
+    if (ball.y < 9) { ball.y = 9; ball.vy = Math.abs(ball.vy) }
+    if (ball.vy > 0 && ball.y > 481 && ball.y < 505 && Math.abs(ball.x - paddle) < 74) { ball.vy = -Math.abs(ball.vy); ball.vx = (ball.x - paddle) * 5 }
+    for (var i = 0; i < bricks.length; i++) {
+      var b = bricks[i];
+      if (ball.x > b.x - 8 && ball.x < b.x + 81 && ball.y > b.y - 8 && ball.y < b.y + 32) { bricks.splice(i, 1); ball.vy = -ball.vy; score += 10; break }
+    }
+    if (!bricks.length) { build(); serve(); state = 'ready' }
+    if (ball.y > H) { if (--lives) { serve(); state = 'ready' } else finish('Game over') }
+  },
+  draw: function () {
+    box(L, 0, R - L, H, '#111730', 0);
+    bricks.forEach(function (b) { box(b.x, b.y, 73, 24, b.color, 5) });
+    box(paddle - 65, 490, 130, 16, '#fff');
+    box(ball.x - 9, ball.y - 9, 18, 18, '#ffc53d', 9);
+    words('Balls ' + lives, 110, 160, 20);
+  }});
+</script>

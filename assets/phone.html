@@ -1,0 +1,122 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Jonny's Shield</title>
+<style>
+body{font-family:sans-serif;background:#0b1020;color:#fff;margin:0;padding:0 16px 80px}
+h2{text-align:center;margin:16px 0}
+nav{display:flex;gap:8px;position:sticky;top:0;background:#0b1020;padding:8px 0}
+button,.big,select,input[type=text]{box-sizing:border-box;border:0;border-radius:12px;font-size:16px;padding:14px;background:#2a3150;color:#fff}
+nav button{flex:1}nav button.on,.big,.go{background:#76b900;color:#000}
+.big,.go,input[type=text],.row select{display:block;width:100%;margin:10px 0;text-align:center}
+input[type=file]{display:none}
+#grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+.ph{position:relative}.ph img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:10px;border:3px solid transparent;box-sizing:border-box;display:block}
+.ph.cur img{border-color:#76b900}.ph button{position:absolute;top:4px;right:4px;padding:6px 10px;background:#000a}
+.row{display:flex;align-items:center;gap:10px}.row span{flex:1}.row select{flex:1.4}
+.item{display:flex;align-items:center;gap:10px;background:#171d33;border-radius:12px;padding:10px 12px;margin:8px 0}
+.item div{flex:1;overflow:hidden}.item small{display:block;color:#9aa4c4;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#msg{position:fixed;left:16px;right:16px;bottom:12px;background:#76b900;color:#000;border-radius:12px;padding:12px;text-align:center}
+#msg:empty{display:none}p{color:#9aa4c4}
+</style>
+<h2>Jonny's Shield</h2>
+<nav><button data-t="photos" class="on">Photos</button><button data-t="music">YouTube</button><button data-t="web">Web apps</button></nav>
+
+<section id="photos">
+<label class="big">Add photos<input type="file" id="files" accept="image/*" multiple></label>
+<div id="grid"></div>
+<p>Tap a photo to show just that one.</p>
+<div class="row"><span>Show</span><select data-s="mode"><option value="0">One photo</option><option value="1">Slideshow</option></select></div>
+<div class="row"><span>Change every</span><select data-s="seconds"><option value="10">10 seconds</option><option value="30">30 seconds</option><option value="60">1 minute</option><option value="300">5 minutes</option><option value="1800">30 minutes</option></select></div>
+<div class="row"><span>Transition</span><select data-s="transition"><option value="1">Fade</option><option value="2">Slide</option><option value="3">Zoom</option><option value="0">None</option></select></div>
+<div class="row"><span>Movement</span><select data-s="motion"><option value="0">Still</option><option value="1">Slow zoom</option><option value="2">Drift</option></select></div>
+<div class="row"><span>Color</span><select data-s="filter"><option value="0">Original</option><option value="1">Black and white</option><option value="2">Warm</option><option value="3">Cool</option></select></div>
+<div class="row"><span>Darken</span><select data-s="dim"><option value="0">A little</option><option value="1">Medium</option><option value="2">A lot</option></select></div>
+</section>
+
+<section id="music" hidden>
+<p>Paste a YouTube or YouTube Music link: a song, video, playlist or channel.</p>
+<form data-kind="music"><input type="text" name="url" placeholder="Paste link" autocomplete="off"><input type="text" name="name" placeholder="Name, like Chill mix" maxlength="30"><button class="go">Add to TV</button></form>
+<div class="list"></div>
+</section>
+
+<section id="web" hidden>
+<p>Paste the address of a web app or game.</p>
+<form data-kind="web"><input type="text" name="url" placeholder="https://..." autocomplete="off"><input type="text" name="name" placeholder="Name" maxlength="30"><button class="go">Add to TV</button></form>
+<div class="list"></div>
+</section>
+<div id="msg"></div>
+
+<script>
+var k = new URLSearchParams(location.search).get('k'), timer;
+var $ = function (s) { return document.querySelector(s) }, all = function (s) { return document.querySelectorAll(s) };
+function url(path, q) { return path + '?' + new URLSearchParams(Object.assign({k: k}, q || {})) }
+function say(t) { $('#msg').textContent = t; clearTimeout(timer); timer = setTimeout(function () { $('#msg').textContent = '' }, 4000) }
+var LOST = 'Could not reach the TV. Is the QR code still showing?';
+function post(path, q, body) {
+  return fetch(url(path, q), {method: 'POST', body: body}).then(function (r) {
+    return r.text().then(function (t) { say(t); return r.ok })
+  }).catch(function () { say(LOST); return false });
+}
+function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e }
+function load() {
+  return fetch(url('/state')).then(function (r) { if (!r.ok) throw 0; return r.json() }).then(function (s) {
+    var g = $('#grid'); g.textContent = '';
+    s.photos.forEach(function (id) {
+      var d = el('div', 'ph' + (s.mode == 0 && s.current == id ? ' cur' : '')), i = el('img'), x = el('button', '', '✕');
+      i.src = url('/thumb', {id: id});
+      i.onclick = function () { post('/use', {id: id}).then(load) };
+      x.onclick = function () { if (confirm('Delete this photo from the TV?')) post('/delete', {id: id}).then(load) };
+      d.append(i, x); g.append(d);
+    });
+    all('select[data-s]').forEach(function (sel) { sel.value = s[sel.dataset.s] });
+    var lists = all('.list'); lists[0].textContent = ''; lists[1].textContent = '';
+    s.links.forEach(function (l) {
+      var d = el('div', 'item'), t = el('div'), x = el('button', '', 'Remove');
+      t.append(el('b', '', l.name), el('small', '', l.type + ' · ' + l.url));
+      x.onclick = function () { post('/removelink', {id: l.key}).then(load) };
+      d.append(t, x); lists[l.type == 'web' ? 1 : 0].append(d);
+    });
+  }).catch(function () { say(LOST) });
+}
+all('nav button').forEach(function (b) {
+  b.onclick = function () {
+    all('nav button').forEach(function (o) { o.classList.toggle('on', o == b) });
+    all('section').forEach(function (s) { s.hidden = s.id != b.dataset.t });
+  };
+});
+all('select[data-s]').forEach(function (sel) {
+  sel.onchange = function () { var q = {}; q[sel.dataset.s] = sel.value; post('/show', q).then(load) };
+});
+all('form').forEach(function (f) {
+  f.onsubmit = function (e) {
+    e.preventDefault();
+    var q = {url: f.url.value, name: f.name.value};
+    if (!q.url.trim() || !q.name.trim()) return say('Paste a link and give it a name.');
+    post('/addlink', q).then(function (ok) { if (ok && /^Added/.test($('#msg').textContent)) f.reset(); load() });
+  };
+});
+// shrink on the phone so uploads are quick and the TV never gets a huge picture
+function shrink(file) {
+  return new Promise(function (done, fail) {
+    var i = new Image();
+    i.onload = function () {
+      var r = Math.min(1, 1920 / i.width, 1920 / i.height), c = document.createElement('canvas');
+      c.width = i.width * r; c.height = i.height * r;
+      c.getContext('2d').drawImage(i, 0, 0, c.width, c.height);
+      c.toBlob(done, 'image/jpeg', .9);
+      URL.revokeObjectURL(i.src);
+    };
+    i.onerror = fail;
+    i.src = URL.createObjectURL(file);
+  });
+}
+$('#files').onchange = async function (e) {
+  var files = Array.from(e.target.files), sent = 0;
+  for (var n = 0; n < files.length; n++) {
+    say('Sending ' + (n + 1) + ' of ' + files.length + '...');
+    try { if (await post('/upload', {}, await shrink(files[n]))) sent++; else break } catch (x) { say('Your phone could not open one picture.') }
+  }
+  e.target.value = '';
+  await load();
+  if (sent) say(sent + ' of ' + files.length + ' added.');
+};
+load();
+</script>

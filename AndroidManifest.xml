@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.myshield.home" android:versionCode="2" android:versionName="1.1">
+    package="com.myshield.home" android:versionCode="3" android:versionName="1.2">
   <uses-sdk android:minSdkVersion="23" android:targetSdkVersion="30"/>
   <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"/>
   <uses-permission android:name="android.permission.INTERNET"/>
@@ -21,6 +21,9 @@
         <category android:name="android.intent.category.DEFAULT"/>
       </intent-filter>
     </activity>
+    <activity android:name=".WebActivity" android:exported="false" android:screenOrientation="landscape"
+        android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|uiMode"
+        android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen"/>
     <service android:name=".HomeWatcher" android:exported="true" android:label="@string/service_name"
         android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
       <intent-filter><action android:name="android.accessibilityservice.AccessibilityService"/></intent-filter>

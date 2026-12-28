@@ -16,6 +16,10 @@ import com.google.zxing.*;
 import com.google.zxing.common.BitMatrix;
 import com.google.zxing.qrcode.QRCodeWriter;
 import java.io.*;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import org.json.JSONArray;
+import org.json.JSONObject;
 import java.util.*;
 
 public class MainActivity extends Activity {
@@ -32,7 +36,15 @@ public class MainActivity extends Activity {
     private SharedPreferences prefs;
     private final List<App> apps = new ArrayList<App>();
     private String focusPkg;
-    private boolean showAll, picking;
+    private static final int HOME = 0, ALL = 1, GAMES = 2;
+    private static final String[][] GAME_LIST = {{"snake", "Snake"}, {"merge", "Number Merge"},
+        {"bricks", "Brick Breaker"}, {"dodge", "Dodge"}, {"pairs", "Memory Match"}};
+    private int screen = HOME;
+    private boolean picking;
+    private Library library;
+    private Slideshow slides;
+    private FrameLayout content;
+    private final Set<String> fetching = new HashSet<String>();
     private PhoneServer server;
     private AlertDialog phoneDialog;
 
@@ -49,6 +61,15 @@ public class MainActivity extends Activity {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         prefs = getSharedPreferences("look", MODE_PRIVATE);
+        library = new Library(this, new Runnable() {
+            public void run() { redraw(); }
+        });
+        slides = new Slideshow(this, library);
+        content = new FrameLayout(this);
+        FrameLayout frame = new FrameLayout(this);
+        frame.addView(slides);
+        frame.addView(content);
+        setContentView(frame);
         IntentFilter f = new IntentFilter(Intent.ACTION_PACKAGE_ADDED);
         f.addAction(Intent.ACTION_PACKAGE_REMOVED);
         f.addAction(Intent.ACTION_PACKAGE_CHANGED);
@@ -65,25 +86,26 @@ public class MainActivity extends Activity {
         super.onResume();
         loadApps();
         draw();
+        slides.start();
         if (!prefs.contains("favs") && !picking) pickFavorites();
     }
 
     @Override protected void onStop() {
         closePhone();
-        showAll = false;
+        slides.stop();
         super.onStop();
     }
 
     @Override protected void onNewIntent(Intent i) {
         super.onNewIntent(i);
-        showAll = false;
+        screen = HOME;
         draw();
     }
 
     @Override public void onBackPressed() {
-        if (showAll) {
-            showAll = false;
-            focusPkg = "#all";
+        if (screen != HOME) {
+            focusPkg = screen == ALL ? "#all" : "#games";
+            screen = HOME;
             draw();
         }
     }
@@ -143,24 +165,6 @@ public class MainActivity extends Activity {
                 if (has && x.getTag() != null) focusPkg = (String) x.getTag();
             }
         });
-    }
-
-    private File wallpaperFile() { return new File(getFilesDir(), "wallpaper.jpg"); }
-
-    private Drawable background() {
-        Bitmap bm = BitmapFactory.decodeFile(wallpaperFile().getPath());
-        if (bm == null) return new GradientDrawable(GradientDrawable.Orientation.TL_BR, BG[prefs.getInt("bg", 0)]);
-        final Drawable photo = new BitmapDrawable(getResources(), bm) {
-            @Override public void draw(Canvas c) {  // fill the screen without stretching
-                Bitmap b = getBitmap();
-                Rect to = getBounds();
-                float scale = Math.max(to.width() / (float) b.getWidth(), to.height() / (float) b.getHeight());
-                int w = Math.round(to.width() / scale), h = Math.round(to.height() / scale);
-                int x = (b.getWidth() - w) / 2, y = (b.getHeight() - h) / 2;
-                c.drawBitmap(b, new Rect(x, y, x + w, y + h), to, getPaint());
-            }
-        };
-        return new LayerDrawable(new Drawable[]{photo, new ColorDrawable(0x55000000)});
     }
 
     private List<String> favorites() {
@@ -235,12 +239,12 @@ public class MainActivity extends Activity {
         final String keep = focusPkg;
 
         LinearLayout root = column();
-        root.setBackground(background());
         root.setPadding(dp(48), dp(27), dp(48), 0);
 
         LinearLayout top = new LinearLayout(this);
         top.setGravity(Gravity.CENTER_VERTICAL);
-        TextView title = text(showAll ? "All apps" : prefs.getString("title", "Jonny's Shield"), 28, Color.WHITE);
+        TextView title = text(screen == ALL ? "All apps" : screen == GAMES ? "Games"
+                : prefs.getString("title", "Jonny's Shield"), 28, Color.WHITE);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         top.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
         if (prefs.getBoolean("clock", true)) {
@@ -254,18 +258,21 @@ public class MainActivity extends Activity {
         LinearLayout page = column();
         page.setPadding(dp(14), dp(6), dp(14), dp(40));
         int width = tileWidth();
-        if (showAll) {
-            drawAll(page, width);
-        } else {
-            drawHome(page, width);
-        }
+        if (screen == ALL) drawAll(page, width);
+        else if (screen == GAMES) drawGames(page, width);
+        else drawHome(page, width);
         ScrollView scroll = new ScrollView(this);
         scroll.setClipToPadding(false);
         scroll.addView(page);
         LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-1, 0, 1);
         sp.setMargins(-dp(14), 0, -dp(14), 0);
         root.addView(scroll, sp);
-        setContentView(root);
+        content.removeAllViews();
+        content.addView(root);
+        slides.refresh(BG[prefs.getInt("bg", 0)]);
+        if (phoneDialog != null && phoneDialog.isShowing()) {
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        }
         View focus = keep == null ? null : page.findViewWithTag(keep);
         if (focus == null) focus = page.findViewWithTag("#first");
         if (focus == null) focus = firstFocusable(page);
@@ -297,15 +304,30 @@ public class MainActivity extends Activity {
         }
 
         LinearLayout mine = addRow(page, "Jonny's");
-        mine.addView(actionTile("#phone", "Wallpaper\nfrom phone", width, new View.OnClickListener() {
+        mine.addView(actionTile("#games", "\uD83C\uDFAE\nGames", width, new View.OnClickListener() {
+            public void onClick(View v) { screen = GAMES; focusPkg = null; draw(); }
+        }), tileParams(width));
+        mine.addView(actionTile("#phone", "\uD83D\uDCF1\nPhone remote", width, new View.OnClickListener() {
             public void onClick(View v) { openPhone(); }
         }), tileParams(width));
+
+        LinearLayout media = null;
+        JSONArray links = library.links();
+        for (int i = 0; i < links.length(); i++) {
+            JSONObject l = links.optJSONObject(i);
+            if (l.optString("type").equals(Link.WEB)) {
+                mine.addView(linkTile(l, width), tileParams(width));
+            } else {
+                if (media == null) media = addRow(page, "Music & videos");
+                media.addView(linkTile(l, width), tileParams(width));
+            }
+        }
 
         LinearLayout bottom = new LinearLayout(this);
         bottom.setPadding(0, dp(26), 0, 0);
         bottom.setClipChildren(false);
         bottom.addView(button("All apps", "#all", new View.OnClickListener() {
-            public void onClick(View v) { showAll = true; focusPkg = null; draw(); }
+            public void onClick(View v) { screen = ALL; focusPkg = null; draw(); }
         }));
         bottom.addView(button("Settings", "#settings", new View.OnClickListener() {
             public void onClick(View v) { open(new Intent(Settings.ACTION_SETTINGS)); }
@@ -375,12 +397,115 @@ public class MainActivity extends Activity {
         catch (Exception e) { Toast.makeText(this, "Couldn't open that", Toast.LENGTH_SHORT).show(); }
     }
 
+    private void drawGames(LinearLayout page, int width) {
+        LinearLayout row = null;
+        int n = 0, cols = prefs.getInt("cols", 5);
+        for (final String[] g : GAME_LIST) {
+            if (n++ % cols == 0) {
+                row = new LinearLayout(this);
+                row.setClipChildren(false);
+                page.addView(row);
+            }
+            row.addView(actionTile("game" + g[0], g[1], width, new View.OnClickListener() {
+                public void onClick(View v) {
+                    open(web("game").putExtra("url", WebActivity.GAMES + g[0] + ".html"));
+                }
+            }), tileParams(width));
+        }
+    }
+
+    private Intent web(String mode) {
+        return new Intent(this, WebActivity.class).putExtra("mode", mode);
+    }
+
+    private View linkTile(final JSONObject l, int width) {
+        final String type = l.optString("type"), name = l.optString("name");
+        String mark = type.equals(Link.WEB) ? "\uD83C\uDF10" : type.equals(Link.CHANNEL) ? "\uD83D\uDCFA"
+                : type.equals(Link.PLAYLIST) ? "\u266B" : "\u25B6";
+        View t = actionTile(l.optString("key"), mark + "\n" + name, width, new View.OnClickListener() {
+            public void onClick(View v) { openLink(l); }
+        });
+        t.setOnLongClickListener(new View.OnLongClickListener() {
+            public boolean onLongClick(View v) { linkMenu(l); return true; }
+        });
+        Bitmap picture = type.equals(Link.VIDEO) ? thumbnail(l.optString("id")) : null;
+        if (picture != null) {
+            int w = width - dp(8), h = w * 9 / 16;
+            BitmapDrawable d = new BitmapDrawable(getResources(), picture);
+            d.setBounds(0, 0, w, h);
+            TextView label = (TextView) t;
+            label.setText(name);
+            label.setTextSize(14);
+            label.setSingleLine(true);
+            label.setEllipsize(TextUtils.TruncateAt.END);
+            label.setPadding(dp(4), dp(4), dp(4), dp(4));
+            label.setCompoundDrawables(null, d, null, null);
+        }
+        return t;
+    }
+
+    /** The video's picture, fetched once from YouTube and then kept. Null until it arrives. */
+    private Bitmap thumbnail(final String id) {
+        if (!id.matches("[A-Za-z0-9_-]+")) return null;
+        final File f = new File(getCacheDir(), "yt-" + id + ".jpg");
+        if (f.exists()) return BitmapFactory.decodeFile(f.getPath());
+        if (fetching.add(id)) {
+            new Thread() {
+                public void run() {
+                    try {
+                        HttpURLConnection c = (HttpURLConnection)
+                                new URL("https://img.youtube.com/vi/" + id + "/mqdefault.jpg").openConnection();
+                        c.setConnectTimeout(8000);
+                        c.setReadTimeout(8000);
+                        Bitmap b = BitmapFactory.decodeStream(c.getInputStream());
+                        if (b == null) return;
+                        FileOutputStream out = new FileOutputStream(f);
+                        try { b.compress(Bitmap.CompressFormat.JPEG, 85, out); } finally { out.close(); }
+                        redraw();
+                    } catch (IOException e) {
+                        // the tile keeps its plain label
+                    }
+                }
+            }.start();
+        }
+        return null;
+    }
+
+    private void openLink(JSONObject l) {
+        String type = l.optString("type");
+        if (type.equals(Link.WEB)) open(web("web").putExtra("url", l.optString("url")));
+        else if (type.equals(Link.CHANNEL)) openInYouTube(l.optString("url"));
+        else open(web("player").putExtra("id", l.optString("id")).putExtra("list", type.equals(Link.PLAYLIST)));
+    }
+
+    private void openInYouTube(String url) {
+        Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            startActivity(new Intent(i).setPackage("com.google.android.youtube.tv"));
+        } catch (ActivityNotFoundException e) {
+            open(i);
+        }
+    }
+
+    private void linkMenu(final JSONObject l) {
+        final List<String> items = new ArrayList<String>(Arrays.asList("Move left", "Move right", "Remove"));
+        if (!l.optString("type").equals(Link.WEB)) items.add("Open in YouTube");
+        new AlertDialog.Builder(this).setTitle(l.optString("name"))
+            .setItems(items.toArray(new String[0]), new DialogInterface.OnClickListener() {
+                public void onClick(DialogInterface d, int which) {
+                    focusPkg = l.optString("key");
+                    if (which == 3) openInYouTube(l.optString("url"));
+                    else library.editLink(l.optString("key"), which == 0 ? -1 : which == 1 ? 1 : 0);
+                }
+            }).show();
+    }
+
     private void appMenu(final App a) {
         final List<String> f = favorites();
         final boolean fav = f.contains(a.pkg);
         final List<String> items = new ArrayList<String>();
         items.add(fav ? "Remove from favorites" : "Add to favorites");
-        if (fav && !showAll) {
+        if (fav && screen == HOME) {
             items.add("Move left");
             items.add("Move right");
         }
@@ -447,13 +572,7 @@ public class MainActivity extends Activity {
 
     private void openPhone() {
         closePhone();
-        server = new PhoneServer(new PhoneServer.Handler() {
-            public boolean setWallpaper(byte[] data) { return storeWallpaper(data); }
-            public void clearWallpaper() {
-                wallpaperFile().delete();
-                redraw();
-            }
-        });
+        server = new PhoneServer(library);
         String url = server.start();
         if (url == null) {
             Toast.makeText(this, "Connect the Shield to your network first", Toast.LENGTH_LONG).show();
@@ -472,7 +591,7 @@ public class MainActivity extends Activity {
         ScrollView sv = new ScrollView(this);
         sv.addView(box);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        phoneDialog = new AlertDialog.Builder(this).setTitle("Wallpaper from phone").setView(sv)
+        phoneDialog = new AlertDialog.Builder(this).setTitle("Phone remote").setView(sv)
             .setPositiveButton("Done", null)
             .setOnDismissListener(new DialogInterface.OnDismissListener() {
                 public void onDismiss(DialogInterface d) {
@@ -499,24 +618,6 @@ public class MainActivity extends Activity {
         } catch (WriterException e) {
             throw new IllegalStateException(e);
         }
-    }
-
-    /** Called from the phone server's thread. */
-    private synchronized boolean storeWallpaper(byte[] data) {
-        BitmapFactory.Options o = new BitmapFactory.Options();
-        o.inJustDecodeBounds = true;
-        BitmapFactory.decodeByteArray(data, 0, data.length, o);
-        if (o.outWidth <= 0 || o.outWidth > 4096 || o.outHeight > 4096) return false;
-        File tmp = new File(getFilesDir(), "wallpaper.tmp");
-        try {
-            FileOutputStream out = new FileOutputStream(tmp);
-            try { out.write(data); } finally { out.close(); }
-        } catch (IOException e) {
-            return false;
-        }
-        if (!tmp.renameTo(wallpaperFile())) return false;
-        redraw();
-        return true;
     }
 
     private void redraw() {
