@@ -64,6 +64,12 @@ class Library implements PhoneServer.Handler {
         return out;
     }
 
+    // animated backgrounds, chosen separately for home ("show_") and screensaver ("saver_")
+    static final String[] SCENE = {"scene", "speed", "amount", "tint"};
+    static final int[] SCENE_DEFAULT = {0, 1, 1, 0};
+
+    int scene(boolean saver, int i) { return prefs.getInt((saver ? "saver_" : "show_") + SCENE[i], SCENE_DEFAULT[i]); }
+
     String current() { return prefs.getString("photo", ""); }
 
     synchronized JSONArray links() {
@@ -139,7 +145,7 @@ class Library implements PhoneServer.Handler {
             return false;
         }
         if (!tmp.renameTo(new File(dir(), name))) return false;
-        prefs.edit().putString("photo", name).apply();
+        prefs.edit().putString("photo", name).putInt("show_scene", 0).apply();  // show the new photo
         return true;
     }
 
@@ -169,6 +175,10 @@ class Library implements PhoneServer.Handler {
         JSONObject saver = new JSONObject();
         for (int i = 1; i < SHOW.length; i++) saver.put(SHOW[i], saver(i));
         saver.put("clock", saverClock() ? 0 : 1);
+        for (int i = 0; i < SCENE.length; i++) {
+            s.put(SCENE[i], scene(false, i));
+            saver.put(SCENE[i], scene(true, i));
+        }
         s.put("saver", saver).put("skip", new JSONArray(skipped()));
         return s.toString();
     }
@@ -189,12 +199,13 @@ class Library implements PhoneServer.Handler {
                 File f = photo(q.get("id"));
                 if (f != null) f.delete();
             } else if (path.equals("/use")) {
-                if (photo(q.get("id")) != null) prefs.edit().putString("photo", q.get("id")).putInt("show_mode", 0).apply();
+                if (photo(q.get("id")) != null) prefs.edit().putString("photo", q.get("id")).putInt("show_mode", 0).putInt("show_scene", 0).apply();
             } else if (path.equals("/show")) {
                 SharedPreferences.Editor e = prefs.edit();
                 String prefix = q.containsKey("saver") ? "saver_" : "show_";
                 List<String> names = new ArrayList<String>(Arrays.asList(SHOW));
                 names.add("clock");
+                names.addAll(Arrays.asList(SCENE));
                 for (String name : names) {
                     if (q.containsKey(name)) e.putInt(prefix + name, Math.max(0, Math.min(3600, Integer.parseInt(q.get(name)))));
                 }

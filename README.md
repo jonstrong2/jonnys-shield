@@ -22,6 +22,12 @@ Open **Create screensaver**, choose the style, preview it, and set **Start after
 ## Controller lag test
 Open **Games > Controller lag test** and scan the QR code with up to two phones on the same Wi-Fi.
 
+## Animated backgrounds
+Prism, Nebula, Aurora, Synthwave, Aquarium, Fireflies and Digital rain. Set them in **Customize** for the home screen, and in **Create screensaver** for the screensaver.
+
+## Emulator
+**Customize > Emulator** opens RetroArch, or its Play Store page if it is not installed.
+
 ## Updates
 Choose **Customize > Update**, then confirm **Install**.
 

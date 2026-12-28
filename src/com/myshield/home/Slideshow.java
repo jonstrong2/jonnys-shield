@@ -21,6 +21,7 @@ class Slideshow extends FrameLayout {
     private String showing = "", applied = "";
     private boolean running;
     private final boolean saver;
+    private final SceneView scene;
 
     private final Runnable next = new Runnable() {
         public void run() {
@@ -47,6 +48,8 @@ class Slideshow extends FrameLayout {
             layer[i].setScaleType(ImageView.ScaleType.CENTER_CROP);
             addView(layer[i], new LayoutParams(-1, -1));
         }
+        scene = new SceneView(c);
+        addView(scene, new LayoutParams(-1, -1));
         shade = new View(c);
         addView(shade, new LayoutParams(-1, -1));
     }
@@ -54,6 +57,21 @@ class Slideshow extends FrameLayout {
     /** Call after anything changes; colors are used when there are no pictures. */
     void refresh(int[] colors) {
         setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR, colors));
+        int picked = library.scene(saver, 0);
+        if (picked > 0 && picked < Art.NAMES.length) {
+            removeCallbacks(next);
+            for (ImageView v : layer) v.setImageDrawable(null);
+            showing = applied = "";
+            scene.setVisibility(VISIBLE);
+            scene.set(picked, library.scene(saver, 1), library.scene(saver, 2), library.scene(saver, 3));
+            scene.run(running);
+            scene.bringToFront();
+            shade.bringToFront();
+            shade.setBackgroundColor(new int[]{0, 0x44000000, 0x99000000}[Math.min(2, setting(5))]);
+            return;
+        }
+        scene.run(false);
+        scene.setVisibility(GONE);
         List<File> all = pictures();
         shade.setBackgroundColor(all.isEmpty() ? 0 : new int[]{0x22000000, 0x66000000, 0xAA000000}[Math.min(2, setting(5))]);
         if (all.isEmpty()) {
@@ -73,19 +91,21 @@ class Slideshow extends FrameLayout {
 
     void start() {
         running = true;
+        if (scene.getVisibility() == VISIBLE) scene.run(true);
         for (ObjectAnimator a : motion) if (a != null) a.resume();
         schedule();
     }
 
     void stop() {
         running = false;
+        scene.run(false);
         for (ObjectAnimator a : motion) if (a != null) a.pause();
         removeCallbacks(next);
     }
 
     private void schedule() {
         removeCallbacks(next);
-        if (running && setting(0) == 1) postDelayed(next, Math.max(5, setting(1)) * 1000L);
+        if (running && scene.getVisibility() != VISIBLE && setting(0) == 1) postDelayed(next, Math.max(5, setting(1)) * 1000L);
     }
 
     private void display(File f, boolean animate) {

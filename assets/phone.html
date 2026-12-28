@@ -20,6 +20,10 @@ input[type=file]{display:none}
 <nav><button data-t="photos" class="on">Photos</button><button data-t="saver">Screensaver</button><button data-t="music">YouTube</button><button data-t="web">Web apps</button></nav>
 
 <section id="photos">
+<div class="row"><span>Animated</span><select data-s="scene"><option value="0">Off (photos)</option><option value="1">Prism</option><option value="2">Nebula</option><option value="3">Aurora</option><option value="4">Synthwave</option><option value="5">Aquarium</option><option value="6">Fireflies</option><option value="7">Digital rain</option></select></div>
+<div class="row"><span>Speed</span><select data-s="speed"><option value="0">Slow</option><option value="1">Normal</option><option value="2">Fast</option></select></div>
+<div class="row"><span>Amount</span><select data-s="amount"><option value="0">Calm</option><option value="1">Normal</option><option value="2">Lots</option></select></div>
+<div class="row"><span>Tint</span><select data-s="tint"><option value="0">Original</option><option value="1">Warm</option><option value="2">Cool</option><option value="3">Black and white</option></select></div>
 <label class="big">Add photos<input type="file" id="files" accept="image/*" multiple></label>
 <div id="grid"></div>
 <p>Tap a photo to show just that one.</p>
@@ -32,6 +36,10 @@ input[type=file]{display:none}
 </section>
 
 <section id="saver" hidden>
+<div class="row"><span>Animated</span><select data-v="scene"><option value="0">Off (photos)</option><option value="1">Prism</option><option value="2">Nebula</option><option value="3">Aurora</option><option value="4">Synthwave</option><option value="5">Aquarium</option><option value="6">Fireflies</option><option value="7">Digital rain</option></select></div>
+<div class="row"><span>Speed</span><select data-v="speed"><option value="0">Slow</option><option value="1">Normal</option><option value="2">Fast</option></select></div>
+<div class="row"><span>Amount</span><select data-v="amount"><option value="0">Calm</option><option value="1">Normal</option><option value="2">Lots</option></select></div>
+<div class="row"><span>Tint</span><select data-v="tint"><option value="0">Original</option><option value="1">Warm</option><option value="2">Cool</option><option value="3">Black and white</option></select></div>
 <p>Tap photos to leave them out or put them back.</p>
 <div id="pick"></div>
 <div class="row"><span>Change every</span><select data-v="seconds"><option value="10">10 seconds</option><option value="30">30 seconds</option><option value="60">1 minute</option><option value="300">5 minutes</option><option value="1800">30 minutes</option></select></div>

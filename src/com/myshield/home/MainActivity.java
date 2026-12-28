@@ -745,10 +745,51 @@ public class MainActivity extends Activity {
         };
     }
 
+    private void sceneRows(Panel panel, final String prefix) {
+        String[][] names = {Art.NAMES, {"Slow", "Normal", "Fast"}, {"Calm", "Normal", "Lots"},
+                {"Original", "Warm", "Cool", "B & W"}};
+        String[] labels = {"Animated", "Speed", "Amount", "Tint"};
+        for (int i = 0; i < Library.SCENE.length; i++) {
+            final String key = prefix + Library.SCENE[i];
+            final String[] options = names[i];
+            final int def = Library.SCENE_DEFAULT[i];
+            panel.option(labels[i], new Panel.Option() {
+                public String value() { return options[wrap(prefs.getInt(key, def), options.length)]; }
+                public void step(int d) {
+                    prefs.edit().putInt(key, wrap(prefs.getInt(key, def) + (d == 0 ? 1 : d), options.length)).apply();
+                    draw();
+                }
+            });
+        }
+    }
+
+    private Intent emulator() {
+        for (String pkg : new String[]{"com.retroarch", "com.retroarch.aarch64", "com.retroarch.ra32"}) {
+            Intent i = getPackageManager().getLeanbackLaunchIntentForPackage(pkg);
+            if (i == null) i = getPackageManager().getLaunchIntentForPackage(pkg);
+            if (i != null) return i;
+        }
+        return null;
+    }
+
+    private void openEmulator() {
+        Intent i = emulator();
+        if (i != null) {
+            open(i);
+            return;
+        }
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=com.retroarch")));
+            toast("Choose Install, then press Home to come back");
+        } catch (ActivityNotFoundException e) {
+            toast("Search for RetroArch in the Play Store");
+        }
+    }
+
     private void screensaver() {
         final Panel panel = panel("Create screensaver");
         int count = library.saverPhotos().size();
-        panel.note(count == 0 ? "No photos yet. Add some from your phone."
+        panel.note(count == 0 ? "No photos yet. Pick an animated background, or add photos from your phone."
                 : count + (count == 1 ? " photo" : " photos") + " in your screensaver.");
         panel.action("Add or pick photos (phone)", new Runnable() {
             public void run() {
@@ -756,7 +797,10 @@ public class MainActivity extends Activity {
                 openPhone();
             }
         });
-        panel.section("Style");
+        panel.section("Animated");
+        sceneRows(panel, "saver_");
+        panel.note("Turn Animated off to show your photos.");
+        panel.section("Photo style");
         panel.option("Change every", saverChoice(1, new int[]{10, 30, 60, 300, 1800},
                 new String[]{"10 sec", "30 sec", "1 min", "5 min", "30 min"}));
         panel.option("Transition", saverChoice(2, new int[]{1, 2, 3, 0}, new String[]{"Fade", "Slide", "Zoom", "None"}));
@@ -833,7 +877,8 @@ public class MainActivity extends Activity {
                 editText("Second row name", "shelf", "Playground");
             }
         }, false);
-        panel.option("Background", choice("bg", 0, BG_NAMES));
+        panel.option("Background color", choice("bg", 0, BG_NAMES));
+        sceneRows(panel, "show_");
         // the panel is rebuilt so it picks up the new highlight color
         panel.option("Highlight", new Panel.Option() {
             public String value() { return AC_NAMES[prefs.getInt("accent", 0)]; }
@@ -875,6 +920,15 @@ public class MainActivity extends Activity {
             }
         });
         panel.option("Stay awake on home", toggle("awake", false));
+
+        panel.section("Games");
+        panel.add("Emulator", new Panel.Option() {
+            public String value() { return emulator() == null ? "Get RetroArch" : "Open"; }
+            public void step(int d) {
+                panel.dialog.dismiss();
+                openEmulator();
+            }
+        }, false);
 
         panel.section("About");
         panel.add("Update", new Panel.Option() {
