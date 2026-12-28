@@ -37,8 +37,19 @@ public class MainActivity extends Activity {
     private final List<App> apps = new ArrayList<App>();
     private String focusPkg;
     private static final int HOME = 0, ALL = 1, GAMES = 2;
-    private static final String[][] GAME_LIST = {{"snake", "Snake"}, {"merge", "Number Merge"},
-        {"bricks", "Brick Breaker"}, {"dodge", "Dodge"}, {"pairs", "Memory Match"}};
+    // id, tile label, which filters it belongs to (k kids, m multiplayer, s single player)
+    private static final String[][] GAMES_ALL = {
+        {"eleanor", "\uD83C\uDF80\nEleanor\u2019s Crib Life Adventure", "ks"},
+        {"elsie", "\uD83C\uDF08\nElsie\u2019s Number Blocks", "ks"},
+        {"drift", "\uD83C\uDFCE\nNeon Drift", "ms"},
+        {"pairs", "\uD83C\uDCCF\nMemory Match", "ks"},
+        {"snake", "\uD83D\uDC0D\nSnake", "s"},
+        {"merge", "\uD83D\uDD22\nNumber Merge", "s"},
+        {"bricks", "\uD83E\uDDF1\nBrick Breaker", "s"},
+        {"dodge", "\u2604\nDodge", "s"}};
+    private static final String[][] FILTERS = {{"", "All"}, {"k", "Kids"}, {"m", "Multiplayer"},
+        {"s", "Single player"}, {"r", "Recently played"}};
+    private String filter = "";
     private int screen = HOME;
     private boolean picking;
     private Library library;
@@ -68,6 +79,35 @@ public class MainActivity extends Activity {
             if (saverDialog != null) saverDialog.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         }
     };
+
+    // a minute-long spare remote: scan it to ring a lost remote, right after start-up or waking
+    private ImageView code;
+    private int tries;
+    private final Runnable hideCode = new Runnable() {
+        public void run() { code.setVisibility(View.GONE); }
+    };
+    private final Runnable findAddress = new Runnable() {
+        public void run() {
+            String url = prefs.getBoolean("home_qr", true) && prefs.getBoolean("remote", true)
+                    ? Remote.start(MainActivity.this) : null;
+            if (url == null) {  // the network can take a moment after start-up
+                if (++tries < 12) idle.postDelayed(this, 5000);
+                return;
+            }
+            code.setImageBitmap(qr(url + "&find=1"));
+            code.setVisibility(View.VISIBLE);
+            idle.removeCallbacks(hideCode);
+            idle.postDelayed(hideCode, 60000);
+        }
+    };
+    private final BroadcastReceiver woke = new BroadcastReceiver() {
+        @Override public void onReceive(Context c, Intent i) { showCode(); }
+    };
+    private void showCode() {
+        tries = 0;
+        idle.removeCallbacks(findAddress);
+        idle.post(findAddress);
+    }
 
     private int saverAfter() { return prefs.getInt("saver_after", 5); }
 
@@ -118,12 +158,20 @@ public class MainActivity extends Activity {
         FrameLayout frame = new FrameLayout(this);
         frame.addView(slides);
         frame.addView(content);
+        code = new ImageView(this);
+        code.setAlpha(0.9f);
+        code.setVisibility(View.GONE);
+        FrameLayout.LayoutParams corner = new FrameLayout.LayoutParams(dp(54), dp(54), Gravity.BOTTOM | Gravity.RIGHT);
+        corner.setMargins(0, 0, dp(48), dp(24));
+        frame.addView(code, corner);
         setContentView(frame);
         IntentFilter f = new IntentFilter(Intent.ACTION_PACKAGE_ADDED);
         f.addAction(Intent.ACTION_PACKAGE_REMOVED);
         f.addAction(Intent.ACTION_PACKAGE_CHANGED);
         f.addDataScheme("package");
         registerReceiver(packages, f);
+        registerReceiver(woke, new IntentFilter(Intent.ACTION_SCREEN_ON));
+        showCode();
         Remote.onChange = new Runnable() {
             public void run() { redraw(); }
         };
@@ -131,6 +179,9 @@ public class MainActivity extends Activity {
 
     @Override protected void onDestroy() {
         unregisterReceiver(packages);
+        unregisterReceiver(woke);
+        idle.removeCallbacks(findAddress);
+        idle.removeCallbacks(hideCode);
         Remote.onChange = null;
         super.onDestroy();
     }
@@ -327,7 +378,7 @@ public class MainActivity extends Activity {
             top.addView(pill("All apps", "#all", new View.OnClickListener() {
                 public void onClick(View v) { screen = ALL; focusPkg = null; draw(); }
             }));
-            top.addView(pill("\u2699  Settings", "#settings", new View.OnClickListener() {
+            top.addView(pill("\u2699  Shield settings", "#settings", new View.OnClickListener() {
                 public void onClick(View v) { open(new Intent(Settings.ACTION_SETTINGS)); }
             }));
             top.addView(pill("\u2726  Customize", "#custom", new View.OnClickListener() {
@@ -336,6 +387,7 @@ public class MainActivity extends Activity {
         }
         top.setClipChildren(false);
         root.addView(top);
+        if (screen == GAMES) root.addView(filterBar());
 
         LinearLayout page = column();
         page.setPadding(dp(14), dp(6), dp(14), dp(40));
@@ -349,6 +401,11 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-1, 0, 1);
         sp.setMargins(-dp(14), 0, -dp(14), 0);
         root.addView(scroll, sp);
+        if (screen == HOME) {
+            TextView hint = text("Hold OK on a tile to move or remove it", 13, 0x99FFFFFF);
+            hint.setPadding(0, dp(4), 0, dp(12));
+            root.addView(hint);
+        }
         content.removeAllViews();
         content.addView(root);
         slides.refresh(BG[prefs.getInt("bg", 0)]);
@@ -481,48 +538,81 @@ public class MainActivity extends Activity {
         catch (Exception e) { Toast.makeText(this, "Couldn't open that", Toast.LENGTH_SHORT).show(); }
     }
 
+    private List<String> recent() {
+        String s = prefs.getString("recent", "");
+        return s.isEmpty() ? new ArrayList<String>() : new ArrayList<String>(Arrays.asList(s.split(",")));
+    }
+
+    private void play(String id) {
+        List<String> r = recent();
+        r.remove(id);
+        r.add(0, id);
+        while (r.size() > 5) r.remove(r.size() - 1);
+        prefs.edit().putString("recent", TextUtils.join(",", r)).apply();
+        focusPkg = "game" + id;
+        if (id.equals("drift")) open(new Intent(this, ArcadeActivity.class));
+        else if (id.equals("eleanor") || id.equals("elsie")) open(new Intent(this, ArcadeActivity.class).putExtra("game", id));
+        else open(web("game").putExtra("url", WebActivity.GAMES + id + ".html"));
+    }
+
+    /** The sort bar above the games. */
+    private View filterBar() {
+        LinearLayout bar = new LinearLayout(this);
+        bar.setClipChildren(false);
+        bar.setPadding(0, dp(14), 0, dp(4));
+        for (final String[] f : FILTERS) {
+            final TextView t = (TextView) pill(f[1], "filter" + f[0], new View.OnClickListener() {
+                public void onClick(View v) {
+                    filter = f[0];
+                    focusPkg = "filter" + f[0];
+                    draw();
+                }
+            });
+            if (f[0].equals(filter)) {  // stays marked when you move down to the games
+                final View.OnFocusChangeListener usual = t.getOnFocusChangeListener();
+                final Runnable mark = new Runnable() {
+                    public void run() {
+                        if (t.hasFocus()) return;
+                        GradientDrawable g = new GradientDrawable();
+                        g.setCornerRadius(dp(100));
+                        g.setColor(0x55FFFFFF);
+                        g.setStroke(dp(2), accent());
+                        t.setBackground(g);
+                    }
+                };
+                t.setOnFocusChangeListener(new View.OnFocusChangeListener() {
+                    public void onFocusChange(View v, boolean has) {
+                        usual.onFocusChange(v, has);
+                        mark.run();
+                    }
+                });
+                mark.run();
+            }
+            bar.addView(t);
+        }
+        return bar;
+    }
+
     private void drawGames(LinearLayout page, int width) {
-        LinearLayout big = addRow(page, "Adventures");
-        big.addView(actionTile("#eleanor", "\uD83C\uDF80\nEleanor\u2019s Crib Life Adventure", width, new View.OnClickListener() {
-            public void onClick(View v) {
-                open(new Intent(MainActivity.this, ArcadeActivity.class).putExtra("game", "eleanor"));
-            }
-        }), tileParams(width));
-        page.addView(heading("For little ones"));
-        LinearLayout little = new LinearLayout(this);
-        little.setClipChildren(false);
-        page.addView(little);
-        little.addView(actionTile("#elsie", "\uD83C\uDF08\nElsie\u2019s Number Blocks", width, new View.OnClickListener() {
-            public void onClick(View v) {
-                open(new Intent(MainActivity.this, ArcadeActivity.class).putExtra("game", "elsie"));
-            }
-        }), tileParams(width));
-        little.addView(actionTile("gamebuddies", "\uD83E\uDDF1\nBlock Buddies", width, new View.OnClickListener() {
-            public void onClick(View v) { open(web("game").putExtra("url", WebActivity.GAMES + "buddies.html")); }
-        }), tileParams(width));
-        LinearLayout racing = addRow(page, "Single player or two player");
-        racing.addView(actionTile("#drift", "\uD83C\uDFCE\nNeon Drift", width, new View.OnClickListener() {
-            public void onClick(View v) { open(new Intent(MainActivity.this, ArcadeActivity.class)); }
-        }), tileParams(width));
-        page.addView(heading("Single player"));
+        List<String[]> show = new ArrayList<String[]>();
+        if (filter.equals("r")) {
+            for (String id : recent()) for (String[] g : GAMES_ALL) if (g[0].equals(id)) show.add(g);
+        } else {
+            for (String[] g : GAMES_ALL) if (g[2].contains(filter)) show.add(g);
+        }
         LinearLayout row = null;
         int n = 0, cols = prefs.getInt("cols", 5);
-        for (final String[] g : GAME_LIST) {
+        for (final String[] g : show) {
             if (n++ % cols == 0) {
                 row = new LinearLayout(this);
                 row.setClipChildren(false);
                 page.addView(row);
             }
             row.addView(actionTile("game" + g[0], g[1], width, new View.OnClickListener() {
-                public void onClick(View v) {
-                    open(web("game").putExtra("url", WebActivity.GAMES + g[0] + ".html"));
-                }
+                public void onClick(View v) { play(g[0]); }
             }), tileParams(width));
         }
-        LinearLayout extra = addRow(page, "Tools");
-        extra.addView(actionTile("#lag", "Controller lag test", width, new View.OnClickListener() {
-            public void onClick(View v) { open(new Intent(MainActivity.this, LagActivity.class)); }
-        }), tileParams(width));
+        if (show.isEmpty()) page.addView(heading("Nothing here yet. Games you play will show up."));
     }
 
     private Intent web(String mode) {
@@ -769,7 +859,7 @@ public class MainActivity extends Activity {
     private void sceneRows(Panel panel, final String prefix) {
         String[][] names = {Art.NAMES, {"Slow", "Normal", "Fast"}, {"Calm", "Normal", "Lots"},
                 {"Original", "Warm", "Cool", "B & W"}};
-        String[] labels = {"Animated", "Speed", "Amount", "Tint"};
+        String[] labels = {"Animation", "Speed", "Amount", "Animation tint"};
         for (int i = 0; i < Library.SCENE.length; i++) {
             final String key = prefix + Library.SCENE[i];
             final String[] options = names[i];
@@ -808,30 +898,8 @@ public class MainActivity extends Activity {
     }
 
     private void screensaver() {
-        final Panel panel = panel("Create screensaver");
+        final Panel panel = panel("Screensaver");
         int count = library.saverPhotos().size();
-        panel.note(count == 0 ? "No photos yet. Pick an animated background, or add photos from your phone."
-                : count + (count == 1 ? " photo" : " photos") + " in your screensaver.");
-        panel.action("Add or pick photos (phone)", new Runnable() {
-            public void run() {
-                panel.dialog.dismiss();
-                openPhone();
-            }
-        });
-        panel.section("Animated");
-        sceneRows(panel, "saver_");
-        panel.note("Turn Animated off to show your photos.");
-        panel.section("Photo style");
-        panel.option("Change every", saverChoice(1, new int[]{10, 30, 60, 300, 1800},
-                new String[]{"10 sec", "30 sec", "1 min", "5 min", "30 min"}));
-        panel.option("Transition", saverChoice(2, new int[]{1, 2, 3, 0}, new String[]{"Fade", "Slide", "Zoom", "None"}));
-        panel.option("Movement", saverChoice(3, new int[]{0, 1, 2}, new String[]{"Still", "Slow zoom", "Drift"}));
-        panel.option("Color", saverChoice(4, new int[]{0, 1, 2, 3}, new String[]{"Original", "B & W", "Warm", "Cool"}));
-        panel.option("Darken", saverChoice(5, new int[]{0, 1, 2}, new String[]{"A little", "Medium", "A lot"}));
-        panel.option("Clock", new Panel.Option() {
-            public String value() { return library.saverClock() ? "On" : "Off"; }
-            public void step(int d) { prefs.edit().putInt("saver_clock", library.saverClock() ? 1 : 0).apply(); }
-        });
         panel.option("Start after", new Panel.Option() {
             private final int[] minutes = {0, 1, 2, 5, 10, 15};
             public String value() { return saverAfter() == 0 ? "Off" : saverAfter() + " min"; }
@@ -842,14 +910,35 @@ public class MainActivity extends Activity {
                 resetIdle();
             }
         });
+        panel.note("Starts by itself while Jonny's Shield is on screen.");
+        panel.action("Preview", new Runnable() {
+            public void run() { showSaver(); }
+        });
+        panel.section("What to show");
+        sceneRows(panel, "saver_");
+        panel.note(count == 0 ? "Turn Animation off to show photos. You have none yet."
+                : "Turn Animation off to show your " + count + (count == 1 ? " photo." : " photos."));
+        panel.action("Add or pick photos (phone)", new Runnable() {
+            public void run() {
+                panel.dialog.dismiss();
+                openPhone();
+            }
+        });
+        panel.section("Photo style");
+        panel.option("Change every", saverChoice(1, new int[]{10, 30, 60, 300, 1800},
+                new String[]{"10 sec", "30 sec", "1 min", "5 min", "30 min"}));
+        panel.option("Transition", saverChoice(2, new int[]{1, 2, 3, 0}, new String[]{"Fade", "Slide", "Zoom", "None"}));
+        panel.option("Movement", saverChoice(3, new int[]{0, 1, 2}, new String[]{"Still", "Slow zoom", "Drift"}));
+        panel.option("Color", saverChoice(4, new int[]{0, 1, 2, 3}, new String[]{"Original", "B & W", "Warm", "Cool"}));
+        panel.option("Darken", saverChoice(5, new int[]{0, 1, 2}, new String[]{"A little", "Medium", "A lot"}));
+        panel.section("Extras");
+        panel.option("Clock", new Panel.Option() {
+            public String value() { return library.saverClock() ? "On" : "Off"; }
+            public void step(int d) { prefs.edit().putInt("saver_clock", library.saverClock() ? 1 : 0).apply(); }
+        });
         panel.option("Remote QR code", new Panel.Option() {
             public String value() { return library.saverCode() ? "On" : "Off"; }
             public void step(int d) { prefs.edit().putInt("saver_qr", library.saverCode() ? 1 : 0).apply(); }
-        });
-        panel.note("Starts by itself while Jonny's Shield is on screen.");
-        panel.section("Finish");
-        panel.action("Preview", new Runnable() {
-            public void run() { showSaver(); }
         });
         panel.action("Also use in other apps", new Runnable() {
             public void run() {
@@ -894,11 +983,11 @@ public class MainActivity extends Activity {
 
     private void customize() {
         final Panel panel = panel("Customize");
-        panel.add("Look", sub(panel, new Runnable() {
-            public void run() { lookMenu(); }
-        }), false);
         panel.add("Home screen", sub(panel, new Runnable() {
             public void run() { homeMenu(); }
+        }), false);
+        panel.add("Look", sub(panel, new Runnable() {
+            public void run() { lookMenu(); }
         }), false);
         panel.add("Screensaver", sub(panel, new Runnable() {
             public void run() { screensaver(); }
@@ -906,6 +995,13 @@ public class MainActivity extends Activity {
         panel.add("Phone remote", sub(panel, new Runnable() {
             public void run() { remoteMenu(); }
         }), false);
+        panel.section("Extras");
+        panel.action("Pair a controller", new Runnable() {
+            public void run() {
+                panel.dialog.dismiss();
+                pairController();
+            }
+        });
         panel.add("Emulator", new Panel.Option() {
             public String value() { return emulator() == null ? "Get RetroArch" : "Open"; }
             public void step(int d) {
@@ -913,6 +1009,9 @@ public class MainActivity extends Activity {
                 openEmulator();
             }
         }, false);
+        panel.add("Advanced", sub(panel, new Runnable() {
+            public void run() { advancedMenu(); }
+        }), false);
         panel.add("Update", new Panel.Option() {
             public String value() { return updateState; }
             public void step(int d) {
@@ -924,11 +1023,39 @@ public class MainActivity extends Activity {
         panel.show();
     }
 
+    /** The Shield's own "add accessory" screen, or the nearest settings page that opens. */
+    private void pairController() {
+        for (String action : new String[]{"com.google.android.intent.action.CONNECT_INPUT",
+                Settings.ACTION_BLUETOOTH_SETTINGS, Settings.ACTION_SETTINGS}) {
+            try {
+                startActivity(new Intent(action));
+                toast("Put your controller in pairing mode");
+                return;
+            } catch (Exception e) {
+                // try the next one
+            }
+        }
+        toast("Open Settings, then Remotes & accessories");
+    }
+
+    private void advancedMenu() {
+        final Panel panel = panel("Advanced");
+        panel.option("Replace stock home", toggle("takeover", true));
+        panel.note("Jumps back here when the Shield's own home screen appears.");
+        panel.action("Always-on service", new Runnable() {
+            public void run() { open(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); }
+        });
+        panel.note("Must be on for the setting above and for the phone remote inside other apps.");
+        panel.option("Stay awake on home", toggle("awake", false));
+        panel.note("Keeps the screen on while this menu is showing.");
+        panel.show();
+    }
+
     private void lookMenu() {
         final Panel panel = panel("Look");
         panel.section("Background");
         sceneRows(panel, "show_");
-        panel.option("Color", choice("bg", 0, BG_NAMES));
+        panel.option("Background color", choice("bg", 0, BG_NAMES));
         panel.section("Style");
         // the panel is rebuilt so it picks up the new highlight color
         panel.option("Highlight", new Panel.Option() {
@@ -967,16 +1094,11 @@ public class MainActivity extends Activity {
                 editText("Title", "title", "Jonny's Shield");
             }
         });
-        panel.action("Second row name", new Runnable() {
+        panel.action("Name of the games row", new Runnable() {
             public void run() {
                 panel.dialog.dismiss();
-                editText("Second row name", "shelf", "Playground");
+                editText("Name of the games row", "shelf", "Playground");
             }
-        });
-        panel.option("Replace stock home", toggle("takeover", true));
-        panel.option("Stay awake on home", toggle("awake", false));
-        panel.action("Always-on service", new Runnable() {
-            public void run() { open(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); }
         });
         panel.show();
     }
@@ -996,6 +1118,7 @@ public class MainActivity extends Activity {
                 Remote.start(MainActivity.this);
             }
         });
+        panel.option("Code on home at start-up", toggle("home_qr", true));
         panel.action("Disconnect all phones", new Runnable() {
             public void run() {
                 Remote.newCode(MainActivity.this);

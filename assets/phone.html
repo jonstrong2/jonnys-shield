@@ -58,7 +58,7 @@ header h1{white-space:nowrap}@media(max-width:380px){header h1{font-size:16px}}
 <p style="text-align:center">Arrows and OK work on Jonny's Shield screens.<br><a href="#" id="change">Change which app finds the remote</a></p>
 </section>
 
-<section id="apps" hidden><h3>Apps</h3><div id="applist" class="tiles"></div><h3>Your links</h3><div id="linklist" class="tiles"></div></section>
+<section id="apps" hidden><h3>Apps</h3><div id="applist" class="tiles"></div></section>
 
 <section id="media" hidden>
 <div class="seg"><button data-s2="music" class="on">YouTube</button><button data-s2="web">Web apps</button></div>
@@ -72,25 +72,24 @@ header h1{white-space:nowrap}@media(max-width:380px){header h1{font-size:16px}}
 
 <section id="design" hidden>
 <div class="seg"><button data-s2="look" class="on">Look</button><button data-s2="photos">Background</button><button data-s2="saver">Screensaver</button></div>
-<div id="look"><h3>Style</h3><div class="group">
-<label class="row"><span>Color</span><select data-l="bg"><option value="0">Midnight</option><option value="1">Pure black</option><option value="2">Ocean</option><option value="3">Forest</option><option value="4">Plum</option><option value="5">Sunset</option><option value="6">Slate</option></select></label>
+<div id="look"><h3>Home screen</h3>
+<input type="text" data-l="title" placeholder="Screen title" maxlength="40"><input type="text" data-l="shelf" placeholder="Name of the games row" maxlength="40">
+<h3>Look</h3><div class="group">
+<label class="row"><span>Background color</span><select data-l="bg"><option value="0">Midnight</option><option value="1">Pure black</option><option value="2">Ocean</option><option value="3">Forest</option><option value="4">Plum</option><option value="5">Sunset</option><option value="6">Slate</option></select></label>
 <label class="row"><span>Highlight</span><select data-l="accent"><option value="0">Nvidia green</option><option value="1">Sky blue</option><option value="2">White</option><option value="3">Gold</option><option value="4">Red</option><option value="5">Pink</option><option value="6">Purple</option></select></label>
 <label class="row"><span>Tile corners</span><select data-l="shape"><option value="0">Square</option><option value="1">Rounded</option><option value="2">Very round</option></select></label>
 <label class="row"><span>Tiles per row</span><select data-l="cols"><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option></select></label>
 <label class="row"><span>App names</span><select data-l="names"><option value="1">On</option><option value="0">Off</option></select></label>
 <label class="row"><span>Clock</span><select data-l="clock"><option value="1">On</option><option value="0">Off</option></select></label>
-</div><h3>Behavior</h3><div class="group">
+</div><h3>Advanced</h3><div class="group">
 <label class="row"><span>Replace stock home</span><select data-l="takeover"><option value="1">On</option><option value="0">Off</option></select></label>
-<label class="row"><span>Stay awake on home</span><select data-l="awake"><option value="1">On</option><option value="0">Off</option></select></label>
-<label class="row"><span>Screensaver after</span><select data-l="saver_after"><option value="0">Off</option><option value="1">1 minute</option><option value="2">2 minutes</option><option value="5">5 minutes</option><option value="10">10 minutes</option><option value="15">15 minutes</option></select></label>
-</div><h3>Names</h3>
-<input type="text" data-l="title" placeholder="Screen title" maxlength="40"><input type="text" data-l="shelf" placeholder="Second row name" maxlength="40">
+</div>
 </div>
 <div id="photos" hidden><h3>Animated</h3><div class="group">
 <label class="row"><span>Scene</span><select data-s="scene"><option value="0">Off (photos)</option><option value="1">Prism</option><option value="2">Nebula</option><option value="3">Aurora</option><option value="4">Synthwave</option><option value="5">Aquarium</option><option value="6">Fireflies</option><option value="7">Digital rain</option></select></label>
 <label class="row"><span>Speed</span><select data-s="speed"><option value="0">Slow</option><option value="1">Normal</option><option value="2">Fast</option></select></label>
 <label class="row"><span>Amount</span><select data-s="amount"><option value="0">Calm</option><option value="1">Normal</option><option value="2">Lots</option></select></label>
-<label class="row"><span>Tint</span><select data-s="tint"><option value="0">Original</option><option value="1">Warm</option><option value="2">Cool</option><option value="3">Black and white</option></select></label>
+<label class="row"><span>Animation tint</span><select data-s="tint"><option value="0">Original</option><option value="1">Warm</option><option value="2">Cool</option><option value="3">Black and white</option></select></label>
 </div><h3>Your photos</h3><label class="big">Add photos<input type="file" id="files" accept="image/*" multiple></label><div id="grid"></div><p>Tap a photo to show just that one.</p><div class="group">
 <label class="row"><span>Show</span><select data-s="mode"><option value="0">One photo</option><option value="1">Slideshow</option></select></label>
 <label class="row"><span>Change every</span><select data-s="seconds"><option value="10">10 seconds</option><option value="30">30 seconds</option><option value="60">1 minute</option><option value="300">5 minutes</option><option value="1800">30 minutes</option></select></label>
@@ -99,11 +98,14 @@ header h1{white-space:nowrap}@media(max-width:380px){header h1{font-size:16px}}
 <label class="row"><span>Color</span><select data-s="filter"><option value="0">Original</option><option value="1">Black and white</option><option value="2">Warm</option><option value="3">Cool</option></select></label>
 <label class="row"><span>Darken</span><select data-s="dim"><option value="0">A little</option><option value="1">Medium</option><option value="2">A lot</option></select></label>
 </div></div>
-<div id="saver" hidden><h3>Animated</h3><div class="group">
+<div id="saver" hidden><div class="group">
+<label class="row"><span>Start after</span><select data-l="saver_after"><option value="0">Off</option><option value="1">1 minute</option><option value="2">2 minutes</option><option value="5">5 minutes</option><option value="10">10 minutes</option><option value="15">15 minutes</option></select></label>
+<label class="row"><span>Stay awake on home</span><select data-l="awake"><option value="1">On</option><option value="0">Off</option></select></label>
+</div><h3>Animated</h3><div class="group">
 <label class="row"><span>Scene</span><select data-v="scene"><option value="0">Off (photos)</option><option value="1">Prism</option><option value="2">Nebula</option><option value="3">Aurora</option><option value="4">Synthwave</option><option value="5">Aquarium</option><option value="6">Fireflies</option><option value="7">Digital rain</option></select></label>
 <label class="row"><span>Speed</span><select data-v="speed"><option value="0">Slow</option><option value="1">Normal</option><option value="2">Fast</option></select></label>
 <label class="row"><span>Amount</span><select data-v="amount"><option value="0">Calm</option><option value="1">Normal</option><option value="2">Lots</option></select></label>
-<label class="row"><span>Tint</span><select data-v="tint"><option value="0">Original</option><option value="1">Warm</option><option value="2">Cool</option><option value="3">Black and white</option></select></label>
+<label class="row"><span>Animation tint</span><select data-v="tint"><option value="0">Original</option><option value="1">Warm</option><option value="2">Cool</option><option value="3">Black and white</option></select></label>
 </div><h3>Photos</h3><p>Tap to leave a photo out or put it back.</p><div id="pick"></div><div class="group">
 <label class="row"><span>Change every</span><select data-v="seconds"><option value="10">10 seconds</option><option value="30">30 seconds</option><option value="60">1 minute</option><option value="300">5 minutes</option><option value="1800">30 minutes</option></select></label>
 <label class="row"><span>Transition</span><select data-v="transition"><option value="1">Fade</option><option value="2">Slide</option><option value="3">Zoom</option><option value="0">None</option></select></label>
@@ -151,18 +153,14 @@ function load() {
     all('select[data-s]').forEach(function (sel) { sel.value = s[sel.dataset.s] });
     all('select[data-v]').forEach(function (sel) { sel.value = s.saver[sel.dataset.v] });
     all('[data-l]').forEach(function (e) { e.value = s.look[e.dataset.l] });
-    var ll = $('#linklist'); ll.textContent = '';
-    s.links.forEach(function (l) {
-      var b = el('button', '', l.name);
-      b.onclick = function () { post('/openlink', {id: l.key}) };
-      ll.append(b);
-    });
     var lists = all('.list'); lists[0].textContent = ''; lists[1].textContent = '';
     s.links.forEach(function (l) {
       var d = el('div', 'item'), t = el('div'), x = el('button', '', 'Remove');
       t.append(el('b', '', l.name), el('small', '', l.type + ' · ' + l.url));
       x.onclick = function () { post('/removelink', {id: l.key}).then(load) };
-      d.append(t, x); lists[l.type == 'web' ? 1 : 0].append(d);
+      var go = el('button', '', 'Open');
+      go.onclick = function () { post('/openlink', {id: l.key}) };
+      d.append(t, go, x); lists[l.type == 'web' ? 1 : 0].append(d);
     });
   }).catch(function () { $('#dot').className = 'off'; say(LOST) });
 }
