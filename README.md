@@ -1,1 +1,14 @@
-# jonnys-shield
+# Jonny's Shield
+
+A custom home screen for the Nvidia Shield.
+
+## Install
+1. On the Shield, install **Downloader** (by AFTVnews) from the Play Store.
+2. In Downloader, enter: `https://raw.githubusercontent.com/jonstrong2/jonnys-shield/main/JonnysShield.apk`
+3. Allow Downloader to install unknown apps when asked, then choose **Install**.
+
+## Make it always on
+Open the app, choose **Customize > Turn on the 'always on' service**, then turn on **Jonny's Shield: always on**.
+
+## Build
+Run `./build.sh` (needs the packages listed at the top of the script). The signing key `signing.jks` is not stored here. An update only installs over the old app if it is signed with the same key.

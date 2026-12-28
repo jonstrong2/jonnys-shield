@@ -1,0 +1,3 @@
+signing.jks
+build/
+*.idsig

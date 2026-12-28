@@ -1,0 +1,5 @@
+<resources>
+  <string name="app_name">Jonny\'s Shield</string>
+  <string name="service_name">Jonny\'s Shield: always on</string>
+  <string name="watcher_desc">Shows Jonny\'s Shield whenever the built-in home screen appears. It does not read screen contents or send anything anywhere.</string>
+</resources>
