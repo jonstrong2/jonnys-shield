@@ -53,6 +53,8 @@ class Library implements PhoneServer.Handler {
 
     boolean saverClock() { return prefs.getInt("saver_clock", 0) == 0; }
 
+    boolean saverCode() { return prefs.getInt("saver_qr", 0) == 0; }
+
     private Set<String> skipped() {
         return new HashSet<String>(prefs.getStringSet("saver_skip", new HashSet<String>()));
     }
@@ -174,7 +176,7 @@ class Library implements PhoneServer.Handler {
         for (int i = 0; i < SHOW.length; i++) s.put(SHOW[i], show(i));
         JSONObject saver = new JSONObject();
         for (int i = 1; i < SHOW.length; i++) saver.put(SHOW[i], saver(i));
-        saver.put("clock", saverClock() ? 0 : 1);
+        saver.put("clock", saverClock() ? 0 : 1).put("qr", saverCode() ? 0 : 1);
         for (int i = 0; i < SCENE.length; i++) {
             s.put(SCENE[i], scene(false, i));
             saver.put(SCENE[i], scene(true, i));
@@ -228,6 +230,7 @@ class Library implements PhoneServer.Handler {
                 String prefix = q.containsKey("saver") ? "saver_" : "show_";
                 List<String> names = new ArrayList<String>(Arrays.asList(SHOW));
                 names.add("clock");
+                names.add("qr");
                 names.addAll(Arrays.asList(SCENE));
                 for (String name : names) {
                     if (q.containsKey(name)) e.putInt(prefix + name, Math.max(0, Math.min(3600, Integer.parseInt(q.get(name)))));

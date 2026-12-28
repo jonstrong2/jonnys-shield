@@ -10,6 +10,8 @@ A custom home screen for the Nvidia Shield.
 ## Phone remote
 On the Shield, open **Phone remote** and scan the QR code, then add the page to your phone's home screen. It controls home, volume, playback, app launching and every customization. Arrows and OK work only on Jonny's Shield screens. Turn on the always-on service so it is available while you use other apps. Anyone with the code on your Wi-Fi can use it; **Customize > Phone remote > Disconnect all phones** makes a new one.
 
+The screensaver shows a small QR code for the remote, moving every 30 seconds. Turn it off in **Customize > Screensaver > Remote QR code**.
+
 ## Games
 Snake, Number Merge, Brick Breaker, Dodge and Memory Match, all played with the Shield remote. Hold **Back** to leave.
 

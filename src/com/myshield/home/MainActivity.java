@@ -823,6 +823,10 @@ public class MainActivity extends Activity {
                 resetIdle();
             }
         });
+        panel.option("Remote QR code", new Panel.Option() {
+            public String value() { return library.saverCode() ? "On" : "Off"; }
+            public void step(int d) { prefs.edit().putInt("saver_qr", library.saverCode() ? 1 : 0).apply(); }
+        });
         panel.note("Starts by itself while Jonny's Shield is on screen.");
         panel.section("Finish");
         panel.action("Preview", new Runnable() {
