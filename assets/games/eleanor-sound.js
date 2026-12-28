@@ -34,8 +34,21 @@ var Audio3 = (function () {
     {bpm: 90, root: 57, tune: [0, -1, 3, 7, -1, 10, 7, -1, 5, -1, 8, 12, -1, 7, 3, -1]},
     {bpm: 112, root: 58, tune: [0, 3, 0, 7, 0, 3, 8, 7, 0, 3, 0, 10, 8, 7, 3, -1]}
   ];
+  var place = 'hub', ambientAt = 0;
+  // the sound of each place: drips, crickets, birds, wind
+  function ambience() {
+    if (ac.currentTime < ambientAt) return;
+    var t = ac.currentTime + 0.05, i;
+    ambientAt = t + 1.5 + Math.random() * 3;
+    if (place === 'l2') tone(900 + Math.random() * 300, t, 0.09, 'sine', 0.22, null, 500);
+    else if (place === 'l4' || place === 'l10') { if (place === 'l4') for (i = 0; i < 4; i++) tone(4200, t + i * 0.07, 0.04, 'sine', 0.08); else { tone(420, t, 0.35, 'sine', 0.14, null, 360); tone(420, t + 0.45, 0.5, 'sine', 0.14, null, 330); } }
+    else if (place === 'l1' || place === 'l6' || place === 'l7') for (i = 0; i < 3; i++) tone(2200 + Math.random() * 1400, t + i * 0.11, 0.09, 'sine', 0.09, null, 2600 + Math.random() * 1200);
+    else if (place === 'l8') hiss(t, 1.6, 0.06, 400);
+    else if (place === 'l9') tone(1400 + Math.random() * 900, t, 0.5, 'sine', 0.07);
+  }
   function schedule() {
     if (!ac || ac.state !== 'running') return;
+    ambience();
     var s = SONGS[tune], beat = 60 / s.bpm / 2;
     if (nextAt < ac.currentTime) nextAt = ac.currentTime + 0.05;
     while (nextAt < ac.currentTime + 0.25) {
@@ -62,6 +75,7 @@ var Audio3 = (function () {
   }
   return {
     init: init, set: set, vol: vol,
+    ambient: function (where) { place = where; },
     music: function (which) { if (which !== tune) { tune = which; step = 0; } },
     // lines wait their turn; now cuts in
     say: function (key, now) {
@@ -88,6 +102,8 @@ var Audio3 = (function () {
       if (name === 'open') [60, 64, 67, 72, 76, 79].forEach(function (m, i) { tone(hz(m), t + i * 0.1, 0.4, 'square', 0.25); });
       if (name === 'claw') tone(90, t, 0.7, 'sawtooth', 0.35, null, 60);
       if (name === 'tick') tone(800, t, 0.05, 'square', 0.3);
+      if (name === 'step') hiss(t, 0.05, 0.12, 900);
+      if (name === 'flower') tone(1100 + Math.random() * 700, t, 0.12, 'sine', 0.25, null, 1900);
     },
     pause: function (on) { if (ac) ac[on ? 'suspend' : 'resume'](); }
   };

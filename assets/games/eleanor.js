@@ -16,16 +16,24 @@ var LINES = {
   jumpTip: 'Press A to jump. Jump again right when you land to go higher!', shootTip: 'Press B to shoot darts.',
   l1: 'Find the stars and save Pip!', l2: 'Ride the ducks and save Mimi!', l3: 'Bounce on the jelly and save Juniper!', l4: 'Climb to the top and save Coco!', l5: 'When the claw gets stuck, shoot the glowing button!',
   pip: 'Thank you! I’m Pip.', mimi: 'You saved me! I’m Mimi.', juni: 'I’m Juniper! I knew you would come!', coco: 'I’m Coco. You’re so brave!',
-  hub: 'Welcome back to the playroom!'
+  hub: 'Welcome back to the playroom!',
+  l6: 'Ride the ladybug and save Nova!', l7: 'Swim in the fish tank and save Bibi!', l8: 'Slide on the ice and save Luna!', l9: 'Big floaty jumps! Save Zuzu!', l10: 'The ghosts are silly. Save Dot!',
+  nova: 'I’m Nova! The flowers told me you were coming.', bibi: 'Bibi says thank you!', luna: 'Brr! I’m Luna. You warmed my heart.', zuzu: 'Zuzu! You jumped all the way here!', dot: 'I’m Dot. You were very brave.',
+  ask_duck: 'Hi! I lost my three ducks. Can you find them?', ask_soap: 'Ribbit! Find my three soaps, please!', ask_cookie: 'Squeak! Can you find my three cookies?', ask_sock: 'Meow. My three socks ran away!', ask_gear: 'Beep! I dropped three gears.',
+  ask_carrot: 'Can you find my three carrots?', ask_fish: 'Purr. Find my three fish toys!', ask_mitten: 'I lost three mittens in the snow!', ask_moon: 'Beep! Three little moons floated off.', ask_key: 'Boo! Can you find my three keys?',
+  thing1: 'You found one!', thing2: 'Two! One more!', jobdone: 'You found them all! Thank you, friend!', gift: 'A secret present! You found a sticker!', ride: 'All aboard!', swim: 'Press A to swim up!'
 };
 
 // ---------- saving ----------
 var save = {stars: {l1: [], l2: [], l3: [], l4: [], l5: []}, saved: {}, outfit: 'kungfu', vol: {music: 2, voice: 3, sound: 2}, turn: 1};
 try { var old = JSON.parse(localStorage.getItem('eleanor-save')); if (old && old.stars) save = old; } catch (e) {}
+function fillSave() { ORDER.forEach(function (i) { if (!save.stars[i]) save.stars[i] = []; }); save.jobs = save.jobs || {}; save.gifts = save.gifts || {}; }
+fillSave();
 function keep() { try { localStorage.setItem('eleanor-save', JSON.stringify(save)); } catch (e) {} }
 ['music', 'voice', 'sound'].forEach(function (k) { Audio3.set(k, save.vol[k]); });
 function starCount(id) { if (id) return save.stars[id].filter(Boolean).length; return ORDER.reduce(function (n, i) { return n + starCount(i); }, 0); }
-function isOpen(i) { return i === 0 || !!save.saved[ORDER[i - 1]]; }
+// the first five open one after another; the five new worlds all open once Pip is safe
+function isOpen(i) { return i === 0 || (i < 5 ? !!save.saved[ORDER[i - 1]] : !!save.saved.l1); }
 function outfit() { return OUTFITS.filter(function (o) { return o.id === save.outfit; })[0] || OUTFITS[0]; }
 
 function say(key, now) { Audio3.say(key, now); if (LINES[key]) subtitle = {text: LINES[key], at: t}; }
@@ -82,7 +90,7 @@ function go(id) {
   var l = new Lump();
   level.solids.forEach(function (s, i) {
     s.bx = s.x; s.by = s.y; s.bz = s.z; s.dx = s.dy = s.dz = 0;
-    if (s.move) { var one = new Lump(); platformShape(one, s, th, 0, 0, 0, i); s.mesh = one.mesh(); s.mesh.position.set(s.x, s.y, s.z); scene.add(s.mesh); }
+    if (s.move) { var one = new Lump(); if (s.ride) rideShape(one, s); else platformShape(one, s, th, 0, 0, 0, i); s.mesh = one.mesh(); s.mesh.position.set(s.x, s.y, s.z); scene.add(s.mesh); }
     else platformShape(l, s, th, s.x, s.y, s.z, i);
   });
   decorate(l, level);
@@ -90,6 +98,7 @@ function go(id) {
   if (th.water && level.water !== undefined) { var water = new T.Mesh(new T.PlaneGeometry(420, 420), new T.MeshPhongMaterial({color: th.water, transparent: true, opacity: 0.82, shininess: 80})); water.rotation.x = -Math.PI / 2; water.position.y = level.water === undefined ? -30 : level.water; scene.add(water); }
 
   foes = []; darts = []; bits = []; stars = []; doors = []; stands = []; friends = []; cage = portal = boss = null; wonAt = 0; subtitle = null;
+  job = null; gift = null;
   level.enemies.forEach(addFoe);
   level.total = level.enemies.length;
   level.stars.forEach(function (p, i) { placeStar(i, p); });
@@ -105,10 +114,13 @@ function go(id) {
 
   if (id === 'hub') {
     ORDER.forEach(function (lid, i) {
-      var x = (i - 2) * 8.4, z = -12 + Math.abs(i - 2) * 2.2, open = isOpen(i);
-      var d = makePortal(x, 0, z, THEMES[lid].ground === '#f2fbff' ? '#4cc9f0' : THEMES[lid].accent[0], open); d.id = lid; d.open = open; doors.push(d);
+      var side = i >= 5, k = i - 5;
+      var x = side ? (k < 3 ? -27 : 27) : (i - 2) * 8.4, z = side ? [-11, -2, 7, -11, -2][k] : -13 + Math.abs(i - 2) * 2.2, open = isOpen(i);
+      var d = makePortal(x, 0, z, THEMES[lid].accent[i % 3], open); d.id = lid; d.open = open; doors.push(d);
+      if (side) d.g.rotation.y = x < 0 ? Math.PI / 2 : -Math.PI / 2;
       numberSign(i + 1, !open, d.g);
-      if (save.saved[lid] && lid !== 'l5') { var who = ['pip', 'mimi', 'juni', 'coco'][i], f = makeDoll(who, OUTFITS[1 + i % 3]); f.position.set(8 + i * 3, 0, 7); f.rotation.y = -0.3; scene.add(f); friends.push(f); }
+      var who = DOLL_OF[lid];
+      if (who && save.saved[lid]) { var n = friends.length, f = makeDoll(who, OUTFITS[1 + n % 3]); f.position.set(7 + (n % 5) * 3.4, 0, 7 + Math.floor(n / 5) * 4); f.rotation.y = -0.3; scene.add(f); friends.push(f); }
     });
     OUTFITS.forEach(function (o, i) {
       var x = -16 + i * 3.6, z = 9, open = starCount() >= o.stars;
@@ -118,13 +130,76 @@ function go(id) {
       stands.push({x: x, z: z, o: o, open: open, doll: doll});
     });
   }
-  Audio3.music(th.tune);
+  addJobs();
+  if (id !== 'hub') addLife(level, scene); else { critters = []; blooms = []; }
+  if (level.swim) { var tank = new T.Mesh(new T.PlaneGeometry(level.swim.hx * 2, level.swim.hz * 2), new T.MeshPhongMaterial({color: '#35b6e8', transparent: true, opacity: 0.45, side: T.DoubleSide, depthWrite: false})); tank.rotation.x = -Math.PI / 2; tank.position.set(level.swim.x, level.swim.top, level.swim.z); scene.add(tank); }
+  Audio3.music(th.tune); Audio3.ambient(id);
   title(TITLES[id]);
 }
 
 function placeStar(i, p) {
   var found = level.id !== 'hub' && save.stars[level.id][i], m = makeStar(found);
   m.position.set(p[0], p[1], p[2]); scene.add(m); stars.push({g: m, i: i, x: p[0], y: p[1], z: p[2], found: found});
+}
+
+// ---------- friends' jobs, secret presents and little lives ----------
+var job = null, gift = null, stepAt = 0;
+function topAt(x, z) {
+  var y = level.h(x, z);
+  level.solids.forEach(function (o) { if (!o.move && over(o, x, z, 0) && o.y > y) y = o.y; });
+  return y;
+}
+function addJobs() {
+  var f = FRIENDS[level.id]; if (!f) return;
+  var g = makeFriend(f.who); g.position.set(f.at[0], topAt(f.at[0], f.at[1]), f.at[1]); scene.add(g);
+  job = {def: f, g: g, x: f.at[0], z: f.at[1], things: [], got: 0, told: -99, done: !!save.jobs[level.id]};
+  if (!job.done) f.things.forEach(function (p) { var m = makeThing(f.item), y = topAt(p[0], p[1]) + 1.2; m.position.set(p[0], y, p[1]); scene.add(m); job.things.push({g: m, x: p[0], y: y, z: p[1]}); });
+  if (!save.gifts[level.id]) { var p = f.present, box = makePresent(), py = topAt(p[0], p[1]); box.position.set(p[0], py, p[1]); scene.add(box); gift = {g: box, x: p[0], y: py, z: p[1], hp: 3, shake: 0}; }
+}
+function hitGift() {
+  gift.shake = 0.3; Audio3.play('bump');
+  if (--gift.hp > 0) return;
+  burst(gift.x, gift.y + 1, gift.z, 50); scene.remove(gift.g); gift = null;
+  save.gifts[level.id] = true; keep(); Audio3.play('open'); say('gift', true); title('Secret sticker!');
+}
+function doJobs(dt) {
+  if (job) {
+    var near = Math.hypot(job.x - me.x, job.z - me.z);
+    job.g.rotation.y = Math.atan2(me.x - job.x, me.z - job.z);
+    job.g.position.y = topAt(job.x, job.z) + (job.done || near < 6 ? Math.abs(Math.sin(t * 5)) * 0.35 : 0);
+    if (near < 5.5 && !job.done && t - job.told > 25) { job.told = t; say('ask_' + job.def.item); }
+    for (var i = job.things.length - 1; i >= 0; i--) {
+      var o = job.things[i]; o.g.rotation.y += dt * 2; o.g.position.y = o.y + Math.sin(t * 3 + i) * 0.2;
+      if (!me.bubble && Math.hypot(o.x - me.x, o.z - me.z) < 1.9 && Math.abs(o.y - me.y - 1) < 3) {
+        burst(o.x, o.y, o.z, 18); Audio3.play('star'); scene.remove(o.g); job.things.splice(i, 1); job.got++;
+        if (job.got === 3) { job.done = true; save.jobs[level.id] = true; keep(); say('jobdone', true); title('Job done!'); burst(job.x, job.g.position.y + 2, job.z, 40); }
+        else say('thing' + job.got, true);
+      }
+    }
+  }
+  if (gift) { gift.shake = Math.max(0, gift.shake - dt); gift.g.rotation.z = Math.sin(t * 40) * gift.shake * 0.5; }
+}
+function liveWorld(dt) {
+  var speed = Math.hypot(me.vx, me.vz);
+  critters.forEach(function (b) {
+    if (Math.hypot(b.g.position.x - me.x, b.g.position.z - me.z) < 5) b.flee = 3;
+    b.flee = Math.max(0, b.flee - dt); b.phase += dt;
+    var away = b.flee > 0 ? 1 : 0, tx = b.hx + Math.sin(b.phase * 0.7) * 3 + away * (b.hx - me.x) * 1.2, tz = b.hz + Math.cos(b.phase * 0.9) * 3 + away * (b.hz - me.z) * 1.2;
+    b.g.position.x += (tx - b.g.position.x) * Math.min(1, dt * 1.5); b.g.position.z += (tz - b.g.position.z) * Math.min(1, dt * 1.5);
+    b.g.position.y = b.y + 1.4 + Math.sin(b.phase * 3) * 0.4 + b.flee;
+    b.w[0].rotation.z = Math.sin(b.phase * 18) * 0.9; b.w[1].rotation.z = -b.w[0].rotation.z;
+  });
+  blooms.forEach(function (f) {
+    if (speed > 1 && Math.abs(f.y - me.y) < 1 && Math.hypot(f.x - me.x, f.z - me.z) < 1.2) { if (f.wob <= 0) Audio3.play('flower'); f.wob = 0.6; }
+    if (f.wob > 0) { f.wob -= dt; var k = Math.max(0, f.wob); f.g.scale.set(1 + k * 0.6, 1 + Math.sin(k * 25) * k, 1 + k * 0.6); }
+  });
+  if (me.ground && speed > 3 && t > stepAt) {  // footsteps and little puffs
+    stepAt = t + 0.27; Audio3.play(me.wet ? 'bubble' : 'step');
+    var puff = new T.Mesh(LOW, new T.MeshBasicMaterial({color: '#ffffff', transparent: true, opacity: 0.7}));
+    puff.scale.setScalar(0.18); puff.position.set(me.x, me.y + 0.2, me.z); scene.add(puff);
+    bits.push({g: puff, vx: 0, vy: 2, vz: 0, life: 0.35});
+  }
+  if (me.ground && me.ground.ride && me.rode !== me.ground) { me.rode = me.ground; say('ride'); }
 }
 
 // ---------- the claw machine ----------
@@ -277,11 +352,31 @@ function slideAt(x, z) {
 function movePlatforms(dt) {
   level.solids.forEach(function (s) {
     var m = s.move; if (!m) return;
+    if (s.route) return moveRide(s, dt);
     var k = Math.sin(t * 6.283 / m.t), lift = m.up ? Math.max(0, Math.min(1, k * 1.5 + 0.5)) : k;
     var nx = s.bx + (m.x || 0) * k, ny = s.by + (m.y || 0) * lift, nz = s.bz + (m.z || 0) * k;
     s.dx = nx - s.x; s.dy = ny - s.y; s.dz = nz - s.z; s.x = nx; s.y = ny; s.z = nz;
     s.mesh.position.set(nx, ny, nz);
   });
+}
+
+function moveRide(s, dt) {
+  var px = s.x, py = s.y, pz = s.z, spin = 0;
+  if (s.ride === 'record') spin = 0.9 * dt;
+  else if (s.wait > 0) s.wait -= dt;
+  else {
+    var a = s.route[s.leg], b = s.route[(s.leg + 1) % s.route.length], len = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) || 1;
+    s.along = Math.min(1, s.along + s.speed * dt / len);
+    s.x = a[0] + (b[0] - a[0]) * s.along; s.y = a[1] + (b[1] - a[1]) * s.along; s.z = a[2] + (b[2] - a[2]) * s.along;
+    s.y = Math.max(s.y, level.h(s.x, s.z) + 1);  // ride over hills, not through them
+    if (s.along === 1) { s.along = 0; s.leg = (s.leg + 1) % s.route.length; if (s.leg === 0 || s.route.length === 2) s.wait = 3.5; }
+  }
+  s.dx = s.x - px; s.dy = s.y - py; s.dz = s.z - pz;
+  if (spin && me.ground === s) {  // the record carries you round
+    var ox = me.x - s.x, oz = me.z - s.z, cs = Math.cos(spin), sn = Math.sin(spin);
+    me.x = s.x + ox * cs + oz * sn; me.z = s.z - ox * sn + oz * cs; me.face += spin;
+  }
+  s.mesh.position.set(s.x, s.y, s.z); s.mesh.rotation.y = spin ? s.mesh.rotation.y + spin : s.ride === 'wheel' ? 0 : Math.abs(s.dx) + Math.abs(s.dz) > 0.001 ? Math.atan2(-s.dz, s.dx) : s.mesh.rotation.y;
 }
 
 function jump() {
@@ -348,7 +443,11 @@ function walkAbout(dt, s) {
     var turn = Math.atan2(Math.sin(want - me.face), Math.cos(want - me.face));
     me.face += turn * Math.min(1, 14 * dt);
   }
-  var grip = Math.min(1, (me.ground ? 12 : 7) * dt);
+  var onIce = me.ground === TERRAIN && level.ice && level.ice.some(function (i) { return Math.hypot(me.x - i.x, me.z - i.z) < i.r; });
+  var sw = level.swim, inWater = sw && Math.abs(me.x - sw.x) < sw.hx && Math.abs(me.z - sw.z) < sw.hz && me.y < sw.top;
+  if (inWater && !me.wet) { Audio3.play('splash'); if (!walkAbout.swum) { walkAbout.swum = true; say('swim', true); } }
+  me.wet = inWater;
+  var grip = Math.min(1, (onIce ? 2 : me.ground ? 12 : 7) * dt);
   me.vx += ((moving ? Math.sin(want) * SPEED * mag : 0) - me.vx) * grip;
   me.vz += ((moving ? Math.cos(want) * SPEED * mag : 0) - me.vz) * grip;
   if (me.stomp > 0.001) { me.stomp = Math.max(0.001, me.stomp - dt); me.vx = me.vz = 0; }
@@ -375,10 +474,11 @@ function walkAbout(dt, s) {
   }
   if (me.ground) { me.lastGround = t; me.vy = 0; }
   me.buffer -= dt;
-  if (me.buffer > 0 && (me.ground || t - me.lastGround < 0.16)) jump();
+  if (inWater && me.buffer > 0) { me.buffer = 0; me.vy = 8.5; me.ground = null; me.stage = 0; Audio3.play('bubble'); }
+  else if (me.buffer > 0 && (me.ground || t - me.lastGround < 0.16)) jump();
   if (!me.ground) {
     if (me.stomp > 0.01) return;  // hang for a moment before stomping down
-    me.vy = me.stomp ? -30 : Math.max(-26, me.vy - GRAVITY * dt);
+    me.vy = me.stomp ? -30 : inWater ? Math.max(-3.5, me.vy - 9 * dt) : Math.max(-26, me.vy - (level.gravity || GRAVITY) * dt);
     var ny = me.y + me.vy * dt;
     if (me.vy <= 0) {
       var best = null, gh = level.h(me.x, me.z);
@@ -402,6 +502,7 @@ function targets() {
   var list = [];
   foes.forEach(function (f) { if (!f.dead) list.push({x: f.x, y: f.y + 0.9, z: f.z, r: f.def.r + 0.5, f: f}); });
   if (cage && !cage.open) list.push({x: cage.x, y: cage.y + 1.6, z: cage.z + 2.25, r: 1.3, cage: true});
+  if (gift) list.push({x: gift.x, y: gift.y + 0.9, z: gift.z, r: 1.5, gift: true});
   if (boss && boss.state === 'stuck') list.push({x: boss.x + Math.sin(boss.claw.rotation.y) * 1.55, y: boss.y + 2.3, z: boss.z + Math.cos(boss.claw.rotation.y) * 1.55, r: 2.2, boss: true});
   return list;
 }
@@ -494,7 +595,7 @@ function openCage() {
   cage.open = 0.001; Audio3.play('open'); burst(cage.x, cage.y + 3, cage.z, 40);
   var first = !save.saved[level.id]; save.saved[level.id] = true; keep();
   say('saved', true); say(cage.who); if (first) say('door');
-  title('You saved ' + cage.who.charAt(0).toUpperCase() + (cage.who === 'juni' ? 'uniper' : cage.who.slice(1)) + '!');
+  title('You saved ' + DOLL_NAMES[cage.who] + '!');
   portal = makePortal(cage.x - 4.5, cage.y, cage.z, '#ffd23f', true);
 }
 
@@ -508,6 +609,7 @@ function update(dt) {
   walkAbout(dt, s);
   if (s.fire && me.shot <= 0 && !me.bubble && !me.stomp) shoot();
   moveFoes(dt);
+  doJobs(dt); liveWorld(dt);
   if (boss) moveBoss(dt);
 
   // the doll
@@ -537,7 +639,7 @@ function update(dt) {
       var p = dart.g.position;
       targets().some(function (o) {
         if (Math.hypot(o.x - p.x, o.y - p.y, o.z - p.z) > o.r) return false;
-        if (o.f) hit(o.f); else if (o.boss) hurtBoss(); else openCage();
+        if (o.f) hit(o.f); else if (o.boss) hurtBoss(); else if (o.gift) hitGift(); else openCage();
         return gone = true;
       });
     }
@@ -599,7 +701,7 @@ function moveCamera(dt, s) {
     if (!blocked) break;
     high += 5; cx = me.x - (me.x - cx) * 0.75; cz = me.z - (me.z - cz) * 0.75;
   }
-  var floorY = me.bubble ? me.y : Math.max(me.y, safe[safe.length - 1].y - 3);
+  var floorY = me.bubble || me.wet ? me.y : Math.max(me.y, safe[safe.length - 1].y - 3);
   camera.position.lerp(new V3(cx, floorY + high, cz), Math.min(1, 4 * dt));
   camera.lookAt(me.x, floorY + 2, me.z);
 }
@@ -611,6 +713,16 @@ function text(s, x, y, size, color, align) {
   c.fillStyle = color || '#fff'; c.fillText(s, x, y);
 }
 function card(x, y, w, h, color, r) { c.fillStyle = color; c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.fill(); }
+
+var ITEM_ICON = {duck: '🦆', soap: '🧼', cookie: '🍪', sock: '🧦', gear: '⚙', carrot: '🥕', fish: '🐟', mitten: '🧤', moon: '🌙', key: '🔑'};
+function face(who, x, y, r) {  // a little picture of the doll
+  var d = who ? DOLLS[who] : null;
+  if (!d) { c.font = (r * 1.4) + 'px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('🕹', x, y); return; }
+  function dot(dx, dy, rr, col) { c.fillStyle = col; c.beginPath(); c.arc(x + dx * r, y + dy * r, rr * r, 0, 7); c.fill(); }
+  dot(0, -0.05, 1, d.hair); dot(-0.75, -0.7, 0.35, d.hair); dot(0.75, -0.7, 0.35, d.hair); dot(0, 0.14, 0.82, d.skin);
+  [-0.34, 0.34].forEach(function (e) { dot(e, 0.1, 0.27, '#fff'); dot(e, 0.12, 0.19, d.eye); dot(e, 0.12, 0.1, '#160f1e'); dot(e + 0.07, 0.04, 0.06, '#fff'); });
+  dot(0, 0.58, 0.13, '#e8677d');
+}
 
 function goal() {
   if (level.id === 'hub') { var next = null; doors.forEach(function (d) { if (d.open && (!next || !save.saved[d.id])) if (!next || save.saved[next.id]) next = d; }); return next; }
@@ -629,10 +741,17 @@ function drawHud() {
     return;
   }
   if (level.id !== 'hub') {
-    card(20, 16, 372, 66, '#ffffffcc', 22);
-    for (var i = 0; i < 5; i++) text('★', 52 + i * 50, 50, 46, save.stars[level.id][i] ? '#ffd521' : '#c5c8de');
-    text(save.saved[level.id] ? '💖' : '🔒', 342, 51, 36);
-  } else { card(20, 16, 190, 66, '#ffffffcc', 22); text('★ ' + starCount() + ' / 25', 115, 50, 34, '#ffd521'); }
+    // who you are saving, big stars, the friend's job, and one line saying what to do
+    var who = level.doll, saved = save.saved[level.id];
+    card(18, 14, 118, 118, saved ? '#ffe135' : '#ffffffee', 28); face(who, 77, 76, 46);
+    if (!saved) text('🔒', 118, 112, 34);
+    card(150, 14, 390, 74, '#ffffffdd', 26);
+    for (var i = 0; i < 5; i++) text('★', 192 + i * 76, 53, 64, save.stars[level.id][i] ? '#ffd521' : '#c5c8de');
+    if (job) { card(150, 96, 230, 50, '#ffffffdd', 18); text(job.done ? '✅ Job done' : ITEM_ICON[job.def.item] + ' ' + job.got + ' / 3', 265, 122, 30, '#fff'); }
+    if (save.gifts[level.id]) { card(390, 96, 60, 50, '#ffffffdd', 18); text('🎁', 420, 122, 30); }
+    var todo = level.boss ? (save.saved.l5 ? 'You beat the claw!' : 'Shoot the green button!') : saved ? 'Saved! Find stars or go in the gold door' : 'Climb to the cage and save ' + DOLL_NAMES[who];
+    c.font = '900 30px sans-serif'; var tw = c.measureText(todo).width + 44; card(W / 2 - tw / 2 + 170, 160, tw, 48, '#1b1f5acc', 22); text(todo, W / 2 + 170, 185, 30);
+  } else { card(18, 14, 320, 90, '#ffffffdd', 28); text('★ ' + starCount() + ' / 50', 178, 60, 54, '#ffd521'); }
   var g = goal();
   if (g && Math.hypot(g.x - me.x, g.z - me.z) > 9) {
     var a = Math.atan2(g.x - me.x, g.z - me.z) - camAngle;
@@ -640,7 +759,7 @@ function drawHud() {
     c.beginPath(); c.moveTo(34, 0); c.lineTo(-16, -24); c.lineTo(-5, 0); c.lineTo(-16, 24); c.closePath();
     c.lineWidth = 7; c.strokeStyle = '#2b2a6b'; c.stroke(); c.fillStyle = '#ffe135'; c.fill(); c.restore();
   }
-  if (banner && t - banner.at < 2.8) text('✨ ' + banner.text + ' ✨', W / 2, 150, 30 + 28 * Math.min(1, (t - banner.at) * 4), '#ffe135');
+  if (banner && t - banner.at < 2.8) text('✨ ' + banner.text + ' ✨', W / 2, 260, 34 + 34 * Math.min(1, (t - banner.at) * 4), '#ffe135');
   if (subtitle && t - subtitle.at < 4.5) { c.font = '900 30px sans-serif'; var w = c.measureText(subtitle.text).width + 50; card(W / 2 - w / 2, H - 74, w, 52, '#1b1f5ab8', 24); text(subtitle.text, W / 2, H - 47, 30); }
   if (paused) drawMenu();
   text(fps + ' fps', W - 8, H - 10, 13, '#fff', 'right');
@@ -658,14 +777,15 @@ function drawMenu() {
     text(label, 420, y + 33, 30, on ? '#fff' : '#cfd4ff');
   });
   // a picture list of what to do here
-  card(740, 140, 400, 320, '#ffffff', 30);
+  card(740, 140, 420, 440, '#ffffff', 30);
   c.fillStyle = '#2b2a6b'; c.font = '900 30px sans-serif'; c.textAlign = 'left'; c.textBaseline = 'middle';
   c.fillText(TITLES[level.id], 770, 180);
   var list = level.id === 'hub'
-    ? [['🚪', 'Walk into a door'], ['👗', 'Try on an outfit'], ['⭐', starCount() + ' of 25 stars']]
+    ? [['🚪', 'Walk into a door'], ['👗', 'Try on an outfit'], ['⭐', starCount() + ' of 50 stars']]
     : [[save.saved[level.id] ? '✅' : '🔒', level.boss ? 'Beat the claw' : 'Save the doll'], [starCount(level.id) === 5 ? '✅' : '⭐', starCount(level.id) + ' of 5 stars'],
-      [foes.every(function (f) { return f.dead; }) ? '✅' : '🎯', 'Bop all the toys']];
-  list.forEach(function (row, i) { c.font = '46px sans-serif'; c.fillText(row[0], 770, 250 + i * 76); c.font = '900 28px sans-serif'; c.fillText(row[1], 844, 250 + i * 76); });
+      [foes.every(function (f) { return f.dead; }) ? '✅' : '🎯', 'Bop all the toys'],
+      [save.jobs[level.id] ? '✅' : '🤝', 'Help the friend'], [save.gifts[level.id] ? '✅' : '🎁', 'Find the present']];
+  list.forEach(function (row, i) { c.font = '46px sans-serif'; c.fillText(row[0], 770, 250 + i * 68); c.font = '900 28px sans-serif'; c.fillText(row[1], 844, 250 + i * 68); });
   text('Stick: choose    A: pick    Start: play', W / 2, 620, 26);
   text('Grown-ups: hold Back to leave', W / 2, 664, 22);
 }

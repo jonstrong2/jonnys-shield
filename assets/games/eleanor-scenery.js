@@ -9,7 +9,7 @@ function groundMesh(L) {
   var ground = new T.Color(th.ground), alt = new T.Color(th.alt || th.ground), side = new T.Color(th.side), path = new T.Color(th.path), c = new T.Color();
   function paint(x, z, lo, hi) {
     if (hi - lo > 0.8) return c.copy(side);
-    var tile = L.id === 'l2' || L.id === 'l5' || L.id === 'l4';
+    var tile = L.id === 'l2' || L.id === 'l5' || L.id === 'l4' || L.id === 'l7' || L.id === 'l10';
     c.copy(tile && (Math.floor(x / (L.id === 'l4' ? 2 : 6)) + (L.id === 'l4' ? 0 : Math.floor(z / 6))) % 2 ? alt : ground);
     if (!tile) c.offsetHSL(0, 0, Math.sin(x * 0.17) * Math.cos(z * 0.21) * 0.05);
     if (L.id === 'l2' && hi > 0.4 && hi < 2 && Math.abs(x) < 24 && z > -42 && z < -8) c.set('#ffffff');
@@ -18,6 +18,7 @@ function groundMesh(L) {
     if (L.id === 'l1' && L.water !== undefined && lo < -0.4) c.set('#f1d592');
     var onPath = L.paths.some(function (pts) { for (var k = 1; k < pts.length; k++) if (segDist(x, z, pts[k - 1], pts[k]) < 2.2) return true; return false; });
     if (onPath) c.copy(path);
+    if (L.ice) L.ice.forEach(function (o) { if (Math.hypot(x - o.x, z - o.z) < o.r) c.set('#9fd8ff'); });
     L.slides.forEach(function (s) { if (segDist(x, z, [s.x0, s.z0], [s.x1, s.z1]) < s.w / 2) c.set(Math.floor((x + z) / 3) % 2 ? '#4cc9f0' : '#ffd23f'); });
     return c;
   }
@@ -47,6 +48,12 @@ function groundMesh(L) {
 }
 
 function platformShape(l, s, th, x, y, z, i) {
+  if (s.flower) {  // a giant flower: a fat stem and petals you stand on
+    l.add(CYL, '#3f9e3a', x, y / 2 - 0.3, z, 0.45, y - 0.3, 0.45);
+    for (var p = 0; p < 8; p++) l.add(LOW, s.color, x + Math.cos(p * 0.785) * 2, y - 0.35, z + Math.sin(p * 0.785) * 2, 1, 0.22, 1);
+    l.add(CYL, '#ffe985', x, y - 0.2, z, s.w / 2, 0.4, s.d / 2); return;
+  }
+  if (s.house) { l.add(BOX, '#fff', x, y + 0.06, z, s.w + 0.6, 0.12, s.d + 0.6); l.add(BOX, '#6a4a3a', x, 1.1, z + s.d / 2 + 0.05, 1.4, 2.2, 0.12); [-2.2, 2.2].forEach(function (dx) { l.add(BOX, '#ffe985', x + dx, 2.2, z + s.d / 2 + 0.05, 1.2, 1.1, 0.12); }); }
   var geo = s.round ? CYL : BOX, k = s.round ? 0.5 : 1;
   var top = s.color || (s.bounce ? '#ff4fa3' : s.duck ? '#ffd83d' : th.accent[i % th.accent.length]);
   var dark = '#' + new T.Color(top).multiplyScalar(0.72).getHexString();
@@ -120,8 +127,29 @@ function decorate(l, L) {
     for (i = 0; i < 320; i++) l.add(LOW, col(i), -44 + (i * 7.31) % 88, -1.3 + (i % 4) * 0.12, -8.4 + (i * 3.17) % 6.8, 0.55, 0.55, 0.55);
     [-38, -26, 26, 38].forEach(function (x, n) { l.add(BOX, col(n), x, 3, 20, 5, 6, 3); l.add(BOX, '#bff4ff', x, 4, 18.4, 3.8, 2.6, 0.3); l.add(LOW, '#ff595e', x - 1, 2, 18.2, 0.4, 0.4, 0.4); });
     scatter(L, 120, function (x, y, z, rnd) { l.add(BOX, col(rnd() * 9), x, y + 0.06, z, 0.5, 0.1, 0.5, rnd() * 3); });
+  } else if (L.id === 'l6') {
+    for (i = b.x0; i <= b.x1; i += 2.6) { l.add(BOX, '#fff', i, 2.4, b.z0 - 1, 1.6, 6, 0.6); l.add(CONE, '#fff', i, 6, b.z0 - 1, 1.1, 1.4, 0.5); }
+    for (i = b.z0; i <= b.z1; i += 2.6) [b.x0 - 1, b.x1 + 1].forEach(function (x) { l.add(BOX, '#fff', x, 2.4, i, 0.6, 6, 1.6); l.add(CONE, '#fff', x, 6, i, 0.5, 1.4, 1.1); });
+    scatter(L, 500, function (x, y, z, rnd, n) { if (n % 25 === 0 && Math.abs(x) > 8) { var h = 5 + rnd() * 5; l.add(CYL, '#3f9e3a', x, y + h / 2, z, 0.3, h, 0.3); for (var p = 0; p < 6; p++) l.add(LOW, col(n), x + Math.cos(p) * 1.5, y + h, z + Math.sin(p) * 1.5, 1, 0.5, 1); l.add(LOW, '#ffe985', x, y + h + 0.2, z, 0.9, 0.7, 0.9); } else l.add(CONE, n % 3 ? '#3fae3a' : '#57c94a', x, y + 0.45, z, 0.14, 0.9, 0.14); });
+  } else if (L.id === 'l7') {
+    walls(16, '#7cc98a', '#ffd23f');
+    [-30, -10, 10, 30].forEach(function (x, n) { l.add(BOX, '#8a5a3b', x, 8, b.z0, 14, 0.6, 3); for (var k = 0; k < 3; k++) l.add(LOW, col(n + k), x - 4 + k * 4, 9.4, b.z0, 1.2, 1.2, 1); });
+    for (i = 0; i < 40; i++) { var vx = b.x0 + (i * 17) % 90, len = 4 + i % 5; l.add(CYL, '#3f9e3a', vx, 16 - len / 2, b.z0 + 0.3, 0.14, len, 0.14); l.add(LOW, '#57c94a', vx, 16 - len, b.z0 + 0.3, 0.7, 0.4, 0.5); }
+    scatter(L, 200, function (x, y, z, rnd, n) { if (n % 14 === 0) { l.add(CYL, '#c96b3a', x, y + 0.5, z, 0.8, 1, 0.8); for (var k = 0; k < 5; k++) l.add(LOW, '#3fae5a', x + Math.cos(k * 1.3) * 0.7, y + 1.8, z + Math.sin(k * 1.3) * 0.7, 0.35, 1.1, 0.35); } else l.add(LOW, '#d9a95a', x, y + 0.08, z, 0.25, 0.1, 0.18); });
+  } else if (L.id === 'l8') {
+    for (i = 0; i < 40; i++) { var a3 = i * 0.157, x3 = Math.cos(a3) * 66, z3 = -22 + Math.sin(a3) * 66, s3 = 4 + i % 4; l.add(CONE, '#2f8f6b', x3, s3, z3, s3 * 0.7, s3 * 2.4, s3 * 0.7); l.add(CONE, '#fff', x3, s3 * 1.9, z3, s3 * 0.34, s3 * 0.8, s3 * 0.34); }
+    scatter(L, 260, function (x, y, z, rnd, n) { if (n % 16 === 0 && Math.abs(x) > 7) { l.add(CYL, '#6a4a3a', x, y + 0.5, z, 0.3, 1, 0.3); l.add(CONE, '#2f9e6b', x, y + 2.4, z, 1.5, 3, 1.5); l.add(CONE, '#fff', x, y + 3.6, z, 0.75, 1, 0.75); } else l.add(LOW, '#fff', x, y + 0.1, z, 0.2 + rnd() * 0.4, 0.2, 0.3); });
+  } else if (L.id === 'l9') {
+    for (i = 0; i < 160; i++) { var a4 = i * 2.39, r4 = 70 + i % 60; l.add(LOW, i % 3 ? '#ffffff' : '#ffe985', Math.cos(a4) * r4, -30 + (i * 7) % 75, Math.sin(a4) * r4 - 20, 0.45, 0.45, 0.45); }
+    [[-60, 20, -70, 14, '#ff8fc7'], [70, 6, -50, 9, '#4cc9f0'], [30, 34, -100, 18, '#ffd23f']].forEach(function (p) { l.add(BALL, p[4], p[0], p[1], p[2], p[3], p[3], p[3]); l.add(CYL, '#fff', p[0], p[1], p[2], p[3] * 1.6, 0.6, p[3] * 1.6); });
+    scatter(L, 90, function (x, y, z, rnd) { l.add(BOX, col(rnd() * 9), x, y + 0.08, z, 0.3, 0.16, 0.3, rnd() * 3); });
+  } else if (L.id === 'l10') {
+    walls(18, '#8a63b8', '#ff8fc7');
+    [-30, -10, 10, 30].forEach(function (x) { l.add(BOX, '#ffe985', x, 11, b.z0 - 0.4, 6, 7, 0.3); l.add(BOX, '#7a5aa6', x, 11, b.z0 - 0.2, 0.4, 7, 0.3); l.add(BOX, '#7a5aa6', x, 11, b.z0 - 0.2, 6, 0.4, 0.3); });
+    [[-12, 6], [12, 6], [-38, -4], [38, -4], [-12, -40], [12, -40]].forEach(function (p) { var y = L.h(p[0], p[1]); l.add(CYL, '#fff', p[0], y + 1.4, p[1], 0.3, 2.8, 0.3); l.add(LOW, '#ffd23f', p[0], y + 3.2, p[1], 0.4, 0.6, 0.4); });
+    scatter(L, 120, function (x, y, z, rnd) { l.add(BOX, col(rnd() * 9), x, y + 0.05, z, 0.45, 0.08, 0.45, rnd() * 3); });
   } else {
-    [[-22, 0, 1, 36], [22, 0, 1, 36], [0, -18, 44, 1]].forEach(function (s) { l.add(BOX, '#b79cff', s[0], 1.2, s[1], s[2], 2.4, s[3]); });
+    [[-30, 1, 1, 38], [30, 1, 1, 38], [0, -18, 60, 1]].forEach(function (s) { l.add(BOX, '#b79cff', s[0], 1.2, s[1], s[2], 2.4, s[3]); });
     for (i = 0; i < 50; i++) { var h = i * 2.4, r = 70 + i % 7 * 9, sz = 2 + i % 4; l.add(BOX, col(i), Math.cos(h) * r, -6 + (i * 5) % 28, Math.sin(h) * r - 20, sz, sz, sz, i); }
     scatter(L, 120, function (x, y, z, rnd) { l.add(BOX, col(rnd() * 9), x, y + 0.03, z, 0.5, 0.05, 0.16, rnd() * 3); });
   }

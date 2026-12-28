@@ -163,7 +163,7 @@ var LEVELS = {
   },
   hub: function () {
     var L = new Level('hub');
-    L.rect(0, 0, 21, 17, 0); L.base = 0; L.bounds = {x0: -21, x1: 21, z0: -17, z1: 17};
+    L.base = 0; L.bounds = {x0: -29, x1: 29, z0: -17, z1: 19};
     L.spawn = [0, 0, 9];
     return L;
   }

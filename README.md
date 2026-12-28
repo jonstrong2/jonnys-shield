@@ -13,7 +13,7 @@ On the Shield, choose **Customize > Phone remote > Show QR code**, or scan the c
 The screensaver shows a small QR code for the remote, moving every 30 seconds. Scanning it also rings a lost remote, using the finder app installed on your Shield (also **Find my remote** on the phone page). Turn it off in **Customize > Screensaver > Remote QR code**.
 
 ## Games
-**Eleanor’s Crib Life Adventure** is a gentle 3D platformer: a playroom and five open worlds to explore, with original dolls, a 1-2-3 jump, a stomp, a foam dart blaster, toy enemies, five stars per level, a doll to free in each, outfits to unlock and a claw machine boss. A missed jump floats you back a little way in a bubble. Gamepad: stick moves, A jumps, B shoots (stomps in the air), right stick or L/R turns the view, Start pauses. Hold Back to leave. Progress saves by itself.
+**Eleanor’s Crib Life Adventure** is a gentle 3D platformer: a playroom and ten open worlds with friends, jobs, rides and secrets, with original dolls, a 1-2-3 jump, a stomp, a foam dart blaster, toy enemies, five stars per level, a doll to free in each, outfits to unlock and a claw machine boss. A missed jump floats you back a little way in a bubble. Gamepad: stick moves, A jumps, B shoots (stomps in the air), right stick or L/R turns the view, Start pauses. Hold Back to leave. Progress saves by itself.
 
 **Elsie’s Number Blocks** is a bright 3D world for a 4 year old: start as one block, collect blocks to grow to twelve, and catch giant friendly bugs with a bubble gun. A new town, fields and sky each time, with a cheery voice. Gamepad: stick walks, A shoots bubbles, B jumps, right stick or L/R turns the view. A phone can scan the code on the start screen. Hold Back to leave.
 
