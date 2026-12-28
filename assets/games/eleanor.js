@@ -39,47 +39,10 @@ function sky(theme) {
     fragmentShader: 'uniform vec3 top,low; varying vec3 v; void main(){ gl_FragColor=vec4(mix(low,top,pow(clamp(v.y+.08,0.,1.),.65)),1.); }'}));
 }
 
-function platformShape(l, s, th, x, y, z, i) {
-  var geo = s.round ? CYL : BOX, k = s.round ? 0.5 : 1, top = s.bounce ? '#ff4fa3' : s.pillow ? th.accent[i % th.accent.length] : s.duck ? '#ffd83d' : s.bubble ? '#bdf1ff' : s.h < 4 && s.w < 9 ? th.accent[i % th.accent.length] : th.ground;
-  l.add(geo, th.side, x, y - 0.3 - (s.h - 0.3) / 2, z, s.w * k * 0.94, s.h - 0.3, s.d * k * 0.94);
-  l.add(geo, top, x, y - 0.18, z, s.w * k, 0.36, s.d * k);
-  if (s.duck) {  // a rubber duck whose back you ride
-    l.add(LOW, '#ffd83d', x + s.w * 0.56, y - 0.1, z, 1, 1, 1); l.add(CONE, '#ff8a3d', x + s.w * 0.56 + 1.1, y - 0.2, z, 0.35, 0.9, 0.35, 0, -Math.PI / 2);
-    l.add(LOW, '#222', x + s.w * 0.56 + 0.55, y + 0.3, z + 0.75, 0.16, 0.16, 0.16); l.add(LOW, '#222', x + s.w * 0.56 + 0.55, y + 0.3, z - 0.75, 0.16, 0.16, 0.16);
-  }
-  if (s.bounce) l.add(geo, '#ffd1ea', x, y + 0.02, z, s.w * k * 0.55, 0.06, s.d * k * 0.55);
-}
-
-function decorate(l, L, th) {
-  var seed = L.id.charCodeAt(1) * 977 + 13;
-  function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
-  function col() { return th.accent[Math.floor(rnd() * th.accent.length)]; }
-  var i, a, d, x, z, y;
-  // far away things floating around the level
-  for (i = 0; i < 60; i++) {
-    a = rnd() * 6.283; d = 75 + rnd() * 70; x = Math.cos(a) * d; z = Math.sin(a) * d - 25; y = -8 + rnd() * 30;
-    var s = 2 + rnd() * 5, kind = i % 3;
-    if (L.id === 'l1' || L.id === 'hub') { l.add(BOX, col(), x, y, z, s, s, s, rnd() * 2); l.add(BOX, '#fff', x, y, z, s * 0.5, s * 0.5, s * 1.04, rnd()); }
-    else if (L.id === 'l2') l.add(LOW, kind ? '#ffffff' : '#d5f6ff', x, y, z, s, s, s);
-    else if (L.id === 'l3') { l.add(CYL, '#fff', x, y - s, z, 0.4, s * 2.4, 0.4); l.add(LOW, col(), x, y + s * 0.4, z, s, s, s * 0.45); l.add(LOW, '#fff', x, y + s * 0.4, z + s * 0.35, s * 0.45, s * 0.45, s * 0.2); }
-    else if (L.id === 'l4') { l.add(CONE, col(), x, -14 + s * 2, z, s * 2.2, s * 4, s * 2.2); l.add(LOW, '#fff3a0', x, y + 25, z, 0.5, 0.5, 0.5); }
-    else { l.add(CYL, '#6a58b8', x, -10 + s * 2, z, s, s * 5, s); l.add(CONE, col(), x, -10 + s * 5.5, z, s * 1.3, s * 2, s * 1.3); }
-  }
-  // little details on the wide floors
-  L.solids.forEach(function (s) {
-    if (s.w < 12 || s.move) return;
-    for (var k = 0; k < s.w * s.d / 14; k++) {
-      var px = s.x + (rnd() - 0.5) * (s.w - 1.5), pz = s.z + (rnd() - 0.5) * (s.d - 1.5);
-      if (s.round && Math.hypot(px - s.x, pz - s.z) > s.w / 2 - 1) continue;
-      if (L.id === 'l1') { l.add(LOW, col(), px, s.y + 0.3, pz, 0.22, 0.16, 0.22); l.add(LOW, '#2f9e44', px, s.y + 0.1, pz, 0.08, 0.18, 0.08); }
-      else l.add(BOX, col(), px, s.y + 0.03, pz, 0.45, 0.05, 0.14, rnd() * 3);
-    }
-  });
-}
-
 function addFoe(e) {
   var def = ENEMIES[e.type], g = group(); def.make(g); bake(g); scene.add(g);
-  foes.push({type: e.type, def: def, g: g, x: e.x, z: e.z, home: e.home, hp: def.hp, dead: 0, flash: 0, a: Math.random() * 6, turn: 0});
+  var y = level.h(e.x, e.z);
+  foes.push({type: e.type, def: def, g: g, x: e.x, z: e.z, y: y === VOID ? 0 : y, home: {x: e.x, z: e.z, r: e.r}, hp: def.hp, dead: 0, flash: 0, a: Math.random() * 6, turn: 0});
 }
 
 function makeCage(x, y, z, who) {
@@ -111,8 +74,8 @@ function numberSign(n, locked, parent) {
 
 function go(id) {
   if (scene) scene.traverse(function (o) { if (o.geometry && [BOX, BALL, LOW, CYL, CONE, DISC, STAR_GEO].indexOf(o.geometry) < 0) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } });
-  level = LEVELS[id](); var th = level.theme;
-  scene = new T.Scene(); scene.fog = new T.Fog(th.low, 70, 220);
+  level = LEVELS[id]().build(); var th = level.theme;
+  scene = new T.Scene(); scene.fog = new T.Fog(th.low, 80, 230);
   scene.add(sky(th));
   scene.add(new T.HemisphereLight('#ffffff', '#a58fb0', 0.72));
   var sun = new T.DirectionalLight('#fff3d6', 0.5); sun.position.set(20, 40, 25); scene.add(sun);
@@ -122,10 +85,9 @@ function go(id) {
     if (s.move) { var one = new Lump(); platformShape(one, s, th, 0, 0, 0, i); s.mesh = one.mesh(); s.mesh.position.set(s.x, s.y, s.z); scene.add(s.mesh); }
     else platformShape(l, s, th, s.x, s.y, s.z, i);
   });
-  decorate(l, level, th);
-  if (id === 'hub') [[-22, 0, 1, 36], [22, 0, 1, 36], [0, -18, 44, 1]].forEach(function (w) { l.add(BOX, '#b79cff', w[0], 1.2, w[1], w[2], 2.4, w[3]); });
-  scene.add(l.mesh());
-  if (th.water) { var water = new T.Mesh(new T.PlaneGeometry(420, 420), new T.MeshPhongMaterial({color: th.water, transparent: true, opacity: 0.82, shininess: 80})); water.rotation.x = -Math.PI / 2; water.position.y = -1.6; scene.add(water); level.water = water; }
+  decorate(l, level);
+  scene.add(l.mesh()); scene.add(groundMesh(level));
+  if (th.water && level.water !== undefined) { var water = new T.Mesh(new T.PlaneGeometry(420, 420), new T.MeshPhongMaterial({color: th.water, transparent: true, opacity: 0.82, shininess: 80})); water.rotation.x = -Math.PI / 2; water.position.y = level.water === undefined ? -30 : level.water; scene.add(water); }
 
   foes = []; darts = []; bits = []; stars = []; doors = []; stands = []; friends = []; cage = portal = boss = null; wonAt = 0; subtitle = null;
   level.enemies.forEach(addFoe);
@@ -137,7 +99,7 @@ function go(id) {
   }
   hero = makeDoll('hero', outfit()); var gun = makeGun(); gun.position.set(0.46, -0.52, 0.12); hero.userData.arms[1].add(gun); scene.add(hero);
   shadow = new T.Mesh(DISC, new T.MeshBasicMaterial({color: '#1b1038', transparent: true, opacity: 0.38, depthWrite: false})); shadow.rotation.x = -Math.PI / 2; scene.add(shadow);
-  me = {x: level.spawn[0], y: level.spawn[1], z: level.spawn[2], vx: 0, vz: 0, vy: 0, face: Math.PI, ground: level.solids[0], stage: 0, landed: -9, lastGround: 0, buffer: 0, flip: 0, shot: 0, safe: 0, stomp: 0, bubble: null};
+  me = {x: level.spawn[0], y: level.spawn[1], z: level.spawn[2], vx: 0, vz: 0, vy: 0, face: Math.PI, ground: TERRAIN, stage: 0, landed: -9, lastGround: 0, buffer: 0, flip: 0, shot: 0, safe: 0, stomp: 0, bubble: null};
   safe = [{x: me.x, y: me.y, z: me.z}]; camAngle = Math.PI;
   camera.position.set(me.x, me.y + 8, me.z + 14);
 
@@ -174,14 +136,14 @@ function makeBoss(b) {
   for (i = 0; i < 3; i++) { var arm = group(claw, 0, 2.9, 0); arm.rotation.y = i * 2.094; part(arm, BOX, '#c7cde0', 1.7, -0.6, 0, 0.45, 2, 0.45, 90).rotation.z = 0.75; part(arm, BOX, '#c7cde0', 2.2, -2, 0, 0.4, 1.6, 0.4, 90).rotation.z = -0.35; }
   var button = ball(claw, '#39ff88', 0, 2.3, 1.55, 0.75); button.material = new T.MeshBasicMaterial({color: '#39ff88'});
   var mark = new T.Mesh(new T.RingGeometry(2.4, 3.2, 32), new T.MeshBasicMaterial({color: '#ff3355', transparent: true, opacity: 0.75, side: T.DoubleSide})); mark.rotation.x = -Math.PI / 2; mark.position.y = 0.06; g.add(mark);
-  boss = {g: g, claw: claw, button: button, mark: mark, x: b.x, z: b.z, y: 9, state: 'hover', time: 3, hp: 3, hits: 0, spoke: false};
+  boss = {g: g, claw: claw, button: button, mark: mark, x: b.x, z: b.z, line: b.line, y: 9, state: 'hover', time: 3, hp: 3, hits: 0, spoke: false};
 }
 
 function moveBoss(dt) {
   var b = boss;
   b.time -= dt;
   if (b.state === 'dead') { b.claw.rotation.z = Math.min(1.45, b.claw.rotation.z + dt); b.claw.position.y = Math.max(-0.5, b.claw.position.y - dt * 4); return; }
-  var near = me.z < 19;
+  var near = me.z < b.line;
   if (near && !b.spoke) { b.spoke = true; say('claw1'); }
   if (b.state === 'hover') {
     b.y += (9 - b.y) * Math.min(1, 3 * dt);
@@ -211,8 +173,8 @@ function hurtBoss() {
   if (b.hp === 0) {
     b.state = 'dead'; b.mark.visible = false; b.button.visible = false; b.claw.position.set(b.x, b.y = 6, b.z);
     say('claw3', true); say('win'); save.saved.l5 = true; keep(); wonAt = t; Audio3.play('open');
-    ['pip', 'mimi', 'juni', 'coco'].forEach(function (who, i) { var f = makeDoll(who, OUTFITS[i]); f.position.set(-6 + i * 4, 0, -13); scene.add(f); friends.push(f); });
-    portal = makePortal(0, 0, -17, '#ffd23f', true);
+    ['pip', 'mimi', 'juni', 'coco'].forEach(function (who, i) { var f = makeDoll(who, OUTFITS[i]); f.position.set(-6 + i * 4, 0, -48); scene.add(f); friends.push(f); });
+    portal = makePortal(0, 0, -55, '#ffd23f', true);
   }
 }
 
@@ -278,20 +240,38 @@ function over(s, x, z, pad) {
   if (s.round) return Math.hypot(x - s.x, z - s.z) <= s.w / 2 + pad;
   return Math.abs(x - s.x) <= s.w / 2 + pad && Math.abs(z - s.z) <= s.d / 2 + pad;
 }
+var TERRAIN = {dx: 0, dy: 0, dz: 0, terrain: true};
 function floorAt(x, z, y) {
-  var best = -999;
+  var g = level.h(x, z), best = g <= y + 0.75 ? g : VOID;
   level.solids.forEach(function (s) { if (s.y <= y + 0.5 && s.y > best && over(s, x, z, 0.25)) best = s.y; });
   return best;
+}
+// higher ground is a wall until your feet are about level with it
+function fits(x, z, y, tol) {
+  var b = level.bounds;
+  if (x < b.x0 || x > b.x1 || z < b.z0 || z > b.z1) return false;
+  return Math.max(level.h(x, z), level.h(x + 0.45, z), level.h(x - 0.45, z), level.h(x, z + 0.45), level.h(x, z - 0.45)) <= y + tol;
+}
+function walk(o, nx, nz, tol) {
+  if (fits(nx, nz, o.y, tol)) { o.x = nx; o.z = nz; }
+  else if (fits(nx, o.z, o.y, tol)) o.x = nx;
+  else if (fits(o.x, nz, o.y, tol)) o.z = nz;
 }
 // pushes a body out of the sides of platforms
 function walls(o, r, h) {
   level.solids.forEach(function (s) {
     if (o.y >= s.y - 0.55 || o.y + h <= s.y - s.h || !over(s, o.x, o.z, r)) return;
+    // jumping into something from underneath bumps your head, it never shoves you sideways
+    if (o === me && !me.ground && me.vy > 0 && o.y + h - s.y + s.h < me.vy * 0.05 + 0.1) { o.y = s.y - s.h - h; me.vy = 0; return; }
     var dx = o.x - s.x, dz = o.z - s.z;
     if (s.round) { var d = Math.hypot(dx, dz) || 0.01; o.x = s.x + dx / d * (s.w / 2 + r + 0.001); o.z = s.z + dz / d * (s.w / 2 + r + 0.001); }
     else if (s.w / 2 + r - Math.abs(dx) < s.d / 2 + r - Math.abs(dz)) o.x = s.x + (dx < 0 ? -1 : 1) * (s.w / 2 + r + 0.001);
     else o.z = s.z + (dz < 0 ? -1 : 1) * (s.d / 2 + r + 0.001);
   });
+}
+function slideAt(x, z) {
+  for (var i = 0; i < level.slides.length; i++) { var s = level.slides[i]; if (segDist(x, z, [s.x0, s.z0], [s.x1, s.z1]) < s.w / 2) return s; }
+  return null;
 }
 
 function movePlatforms(dt) {
@@ -325,6 +305,11 @@ function land(s) {
   } else if (hard) Audio3.play('land');
 }
 
+// somewhere it is fine to be put back: not beside a drop or the water
+function solidGround(x, z, y) {
+  return [[1.3, 0], [-1.3, 0], [0, 1.3], [0, -1.3]].every(function (d) { var h = level.h(x + d[0], z + d[1]); return h > y - 0.9 && (level.water === undefined || h > level.water); });
+}
+
 // Missed a jump: a bubble picks you up and carries you back a little way.
 function caught(from) {
   var last = safe[safe.length - 1], to = safe[0];
@@ -342,6 +327,7 @@ function popBubble(force) {
   if (!force && (b.k < 0.6 || floorAt(me.x, me.z, me.y) < b.to.y - 0.6)) return;  // only over safe ground
   hero.remove(b.mesh); b.mesh.material.dispose(); me.bubble = null; me.safe = 1.5; me.stage = 0;
   if (force) { me.x = b.to.x; me.z = b.to.z; me.y = b.to.y + 2; }
+  me.y = Math.max(me.y, level.h(me.x, me.z));
   safe.length = Math.max(1, safe.indexOf(b.to) + 1);
   burst(me.x, me.y + 1.5, me.z, 16); Audio3.play('pop'); Audio3.yell('pop');
 }
@@ -367,15 +353,27 @@ function walkAbout(dt, s) {
   me.vz += ((moving ? Math.cos(want) * SPEED * mag : 0) - me.vz) * grip;
   if (me.stomp > 0.001) { me.stomp = Math.max(0.001, me.stomp - dt); me.vx = me.vz = 0; }
   // ride the platform you stand on
-  if (me.ground) { me.x += me.ground.dx; me.z += me.ground.dz; me.y = me.ground.y; }
-  me.x += me.vx * dt; me.z += me.vz * dt;
-  walls(me, 0.6, 3);
-  if (me.ground && !over(me.ground, me.x, me.z, 0.35)) {
-    var under = null;
-    level.solids.forEach(function (o) { if (Math.abs(o.y - me.y) < 0.55 && over(o, me.x, me.z, 0.35)) under = o; });
-    me.ground = under; if (under) me.y = under.y;
+  if (me.ground) { me.x += me.ground.dx; me.z += me.ground.dz; if (!me.ground.terrain) me.y = me.ground.y; }
+  var slide = me.ground === TERRAIN && slideAt(me.x, me.z);
+  if (slide) {
+    var sx = slide.x1 - slide.x0, sz = slide.z1 - slide.z0, sl = Math.hypot(sx, sz);
+    me.slideV = Math.min(18, (me.slideV || 6) + 30 * dt);
+    me.vx = sx / sl * me.slideV + me.vx * 0.3; me.vz = sz / sl * me.slideV + me.vz * 0.3;
+    me.face = Math.atan2(sx, sz);
+    if (!me.sliding) Audio3.yell('jump3');
   }
-  if (me.ground) { me.lastGround = t; me.vy = 0; level.solids.forEach(function (o) { if (me.ground && o !== me.ground && o.y > me.y && o.y - me.y < 0.55 && over(o, me.x, me.z, 0.1)) { if (o.bounce) { me.vy = -1; land(o); } else { me.ground = o; me.y = o.y; } } }); }
+  me.sliding = !!slide; if (!slide && me.ground) me.slideV = 0;
+  walk(me, me.x + me.vx * dt, me.z + me.vz * dt, me.ground ? 0.75 : 0.45);
+  walls(me, 0.6, 3);
+  if (me.ground) {
+    var under = null, g = level.h(me.x, me.z);
+    if (me.ground !== TERRAIN && over(me.ground, me.x, me.z, 0.35)) under = me.ground;
+    level.solids.forEach(function (o) { if (over(o, me.x, me.z, under ? 0.1 : 0.35) && o.y - me.y < 0.55 && o.y - me.y > (under ? 0.01 : -0.55)) under = o; });
+    if (!under && g - me.y > -0.85 && g - me.y < 0.8) under = TERRAIN;
+    if (under && under.bounce && under !== me.ground) { me.vy = -1; land(under); }
+    else { me.ground = under; if (under) me.y = under === TERRAIN ? g : under.y; }
+  }
+  if (me.ground) { me.lastGround = t; me.vy = 0; }
   me.buffer -= dt;
   if (me.buffer > 0 && (me.ground || t - me.lastGround < 0.16)) jump();
   if (!me.ground) {
@@ -383,14 +381,17 @@ function walkAbout(dt, s) {
     me.vy = me.stomp ? -30 : Math.max(-26, me.vy - GRAVITY * dt);
     var ny = me.y + me.vy * dt;
     if (me.vy <= 0) {
-      var best = null;
+      var best = null, gh = level.h(me.x, me.z);
       level.solids.forEach(function (o) { if (me.y >= o.y - 0.5 && ny <= o.y && over(o, me.x, me.z, 0.35) && (!best || o.y > best.y)) best = o; });
+      if (gh !== VOID && ny <= gh && me.y >= gh - 0.8 && (!best || gh > best.y)) { TERRAIN.y = gh; return land(TERRAIN); }
       if (best) return land(best);
     } else level.solids.forEach(function (o) { var under = o.y - o.h; if (me.y + 3 <= under && ny + 3 > under && over(o, me.x, me.z, 0.2)) { me.vy = 0; ny = me.y; } });
     me.y = ny;
     var last = safe[safe.length - 1];
-    if (me.y < level.kill || (me.vy < 0 && me.y < last.y - 6 && floorAt(me.x, me.z, me.y) < -900)) { if (level.water && me.y < -1) Audio3.play('splash'); caught(); }
-  } else if (!me.ground.move && !me.ground.bounce && over(me.ground, me.x, me.z, -0.9)) {
+    var wet = level.water !== undefined && me.y < level.water - 0.3;
+    if (wet || me.y < level.kill || (me.vy < 0 && me.y < last.y - 6 && floorAt(me.x, me.z, me.y) < -900)) { if (wet) Audio3.play('splash'); caught(); }
+  } else if (level.water !== undefined && me.y < level.water - 0.3) { Audio3.play('splash'); caught(); }
+  else if (!me.ground.move && !me.ground.bounce && !me.sliding && (me.ground === TERRAIN ? solidGround(me.x, me.z, me.y) : over(me.ground, me.x, me.z, -0.9))) {
     var prev = safe[safe.length - 1];
     if (Math.hypot(me.x - prev.x, me.z - prev.z) > 1.5 || Math.abs(me.y - prev.y) > 0.5) { safe.push({x: me.x, y: me.y, z: me.z}); if (safe.length > 60) safe.shift(); }
   }
@@ -428,14 +429,13 @@ function hit(f, power) {
   f.dead = 0.001; f.g.userData.open.visible = false; f.g.userData.shut.visible = true;
   burst(f.x, f.y + 1, f.z, 10); Audio3.play('bop');
   if (level.id !== 'hub' && foes.every(function (o) { return o.dead; }) && stars.every(function (s) { return s.i !== 4; })) {
-    placeStar(4, [level.spawn[0], level.spawn[1] + 1.8, level.spawn[2] - 4]); say('allbop'); Audio3.play('star');
+    placeStar(4, [level.spawn[0], level.spawn[1] + 1.8, level.spawn[2] - 5]); say('allbop'); Audio3.play('star');
   }
 }
 
 function moveFoes(dt) {
   for (var i = foes.length - 1; i >= 0; i--) {
     var f = foes[i], h = f.home, def = f.def;
-    f.y = h.y;
     if (f.dead) {  // flops over with crosses for eyes, then fades away
       f.dead += dt;
       f.g.rotation.z = Math.min(1.5, f.dead * 5);
@@ -450,10 +450,11 @@ function moveFoes(dt) {
     var dx = me.x - f.x, dz = me.z - f.z, d = Math.hypot(dx, dz), chase = d < 12 && Math.abs(me.y - f.y) < 4 && !me.bubble && me.safe <= 0;
     f.turn -= dt;
     if (chase) f.a = Math.atan2(dx, dz); else if (f.turn <= 0) { f.turn = 1.5 + Math.random() * 2; f.a += (Math.random() - 0.5) * 3; }
-    var sp = def.speed * (chase ? 1 : 0.5);
-    f.x += Math.sin(f.a) * sp * dt; f.z += Math.cos(f.a) * sp * dt;
-    var mx = h.w / 2 - def.r, mz = h.d / 2 - def.r, cx = Math.max(h.x - mx, Math.min(h.x + mx, f.x)), cz = Math.max(h.z - mz, Math.min(h.z + mz, f.z));
-    if (cx !== f.x || cz !== f.z) { f.a += Math.PI; f.x = cx; f.z = cz; }
+    var sp = def.speed * (chase ? 1 : 0.5), nx = f.x + Math.sin(f.a) * sp * dt, nz = f.z + Math.cos(f.a) * sp * dt;
+    var ng = level.h(nx + Math.sin(f.a) * def.r, nz + Math.cos(f.a) * def.r);
+    if (Math.abs(ng - f.y) > 1.1 || Math.hypot(nx - h.x, nz - h.z) > h.r || (level.water !== undefined && ng < level.water + 0.2)) f.a = Math.atan2(h.x - f.x, h.z - f.z) + (Math.random() - 0.5);
+    else { f.x = nx; f.z = nz; }
+    var here = level.h(f.x, f.z); if (here !== VOID) f.y = here;
     var lift = def.hop ? Math.abs(Math.sin(t * 5 + i)) * def.hop : 0;
     f.g.position.set(f.x, f.y + lift, f.z); f.g.rotation.y = def.speed ? f.a : Math.atan2(dx, dz);
     f.flash = Math.max(0, f.flash - dt); f.g.scale.setScalar(1 + f.flash);
@@ -585,7 +586,7 @@ function moveCamera(dt, s) {
     if (Math.abs(behind) < 2.3) camAngle += behind * Math.min(1, 1.1 * dt);
   }
   camAngle -= s.cam * [1.3, 2.1, 3][save.turn] * dt;
-  var far = 13.5, high = 7.5, cx = me.x - Math.sin(camAngle) * far, cz = me.z - Math.cos(camAngle) * far;
+  var far = 14, high = 7.5, cx = me.x - Math.sin(camAngle) * far, cz = me.z - Math.cos(camAngle) * far;
   // look over the top of anything in the way
   for (var tries = 0; tries < 3; tries++) {
     var blocked = level.solids.some(function (o) {
@@ -594,7 +595,7 @@ function moveCamera(dt, s) {
         if (y < o.y && y > o.y - o.h && over(o, x, z, 0.4)) return true;
       }
       return false;
-    });
+    }) || [0.3, 0.5, 0.7, 0.9, 1].some(function (k) { return level.h(me.x + (cx - me.x) * k, me.z + (cz - me.z) * k) > me.y + 2.5 + (high - 2.5) * k - 0.8; });
     if (!blocked) break;
     high += 5; cx = me.x - (me.x - cx) * 0.75; cz = me.z - (me.z - cz) * 0.75;
   }
