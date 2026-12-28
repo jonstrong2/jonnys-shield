@@ -8,7 +8,7 @@ A custom home screen for the Nvidia Shield.
 3. Allow Downloader to install unknown apps when asked, then choose **Install**.
 
 ## Phone remote
-On the Shield, open **Phone remote** and scan the QR code, then add the page to your phone's home screen. It controls home, volume, playback, app launching and every customization. Arrows and OK work only on Jonny's Shield screens. Turn on the always-on service so it is available while you use other apps. Anyone with the code on your Wi-Fi can use it; **Customize > Phone remote > Disconnect all phones** makes a new one.
+On the Shield, choose **Customize > Phone remote > Show QR code**, or scan the code on the screensaver, then add the page to your phone's home screen. It controls home, volume, playback, app launching and every customization. Arrows and OK work only on Jonny's Shield screens. Turn on the always-on service so it is available while you use other apps. Anyone with the code on your Wi-Fi can use it; **Customize > Phone remote > Disconnect all phones** makes a new one.
 
 The screensaver shows a small QR code for the remote, moving every 30 seconds. Scanning it also rings a lost remote, using the finder app installed on your Shield (also **Find my remote** on the phone page). Turn it off in **Customize > Screensaver > Remote QR code**.
 

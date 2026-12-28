@@ -386,10 +386,6 @@ public class MainActivity extends Activity {
         mine.addView(actionTile("#games", "\uD83C\uDFAE\nGames", width, new View.OnClickListener() {
             public void onClick(View v) { screen = GAMES; focusPkg = null; draw(); }
         }), tileParams(width));
-        mine.addView(actionTile("#phone", "\uD83D\uDCF1\nPhone remote", width, new View.OnClickListener() {
-            public void onClick(View v) { openPhone(); }
-        }), tileParams(width));
-
         LinearLayout media = null;
         JSONArray links = library.links();
         for (int i = 0; i < links.length(); i++) {

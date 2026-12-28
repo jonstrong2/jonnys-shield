@@ -1,99 +1,115 @@
-<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Jonny's Shield</title>
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#1b2342"><title>Jonny's Shield</title>
 <style>
-body{font-family:sans-serif;background:#0b1020;color:#fff;margin:0;padding:0 16px 80px}
-h2{text-align:center;margin:16px 0}
-nav{display:flex;flex-wrap:wrap;gap:8px;position:sticky;top:0;background:#0b1020;padding:8px 0}
-button,.big,select,input[type=text]{box-sizing:border-box;border:0;border-radius:12px;font-size:16px;padding:14px;background:#2a3150;color:#fff}
-nav button{flex:1 0 22%;padding:11px 6px;font-size:14px}.keys{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin:14px 0}.keys button{padding:20px 6px;font-size:18px;touch-action:manipulation}.keys.two{grid-template-columns:1fr 1fr}.keys .go2{background:#76b900;color:#000}nav button.on,.big,.go{background:#76b900;color:#000}
-.big,.go,input[type=text],.row select{display:block;width:100%;margin:10px 0;text-align:center}
+:root{--a:#76b900;--card:#161b2e;--line:#ffffff14;--mute:#8f99ba}
+*{-webkit-tap-highlight-color:transparent;box-sizing:border-box}
+body{font-family:system-ui,-apple-system,Roboto,sans-serif;background:#090c16 radial-gradient(120% 60% at 50% 0,#1b2342 0,#090c16 70%) fixed;color:#fff;margin:0 auto;max-width:480px;padding:0 18px 110px}
+header{display:flex;align-items:center;gap:10px;padding:18px 2px 10px}header h1{font-size:19px;font-weight:600;margin:0;flex:1;letter-spacing:.2px}
+#dot{width:9px;height:9px;border-radius:50%;background:var(--a);box-shadow:0 0 10px var(--a)}#dot.off{background:#ff5d6c;box-shadow:0 0 10px #ff5d6c}
+h3{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--mute);margin:22px 4px 8px;font-weight:600}
+p{color:var(--mute);font-size:13px;line-height:1.5;margin:10px 4px}a{color:var(--mute)}
+button,select,input,.big{font:inherit;color:#fff;border:0}
+button,.big{cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+svg{width:24px;height:24px;display:block}
+.chip{display:flex;align-items:center;gap:7px;background:var(--card);border:1px solid var(--line);border-radius:99px;padding:8px 14px;font-size:13px}.chip svg{width:16px;height:16px}
+.round{width:66px;height:66px;border-radius:50%;background:linear-gradient(160deg,#242b47,#141930);border:1px solid var(--line);box-shadow:0 8px 18px #0007,inset 0 1px 0 #ffffff14;display:flex;align-items:center;justify-content:center}
+.trio{display:flex;justify-content:space-between;padding:8px 14px}
+.pad{position:relative;width:min(78vw,310px);aspect-ratio:1;margin:18px auto;border-radius:50%;background:linear-gradient(160deg,#222944,#11162a);border:1px solid var(--line);box-shadow:0 20px 40px #0009,inset 0 1px 0 #ffffff1a}
+.pad button{position:absolute;background:none;display:flex;align-items:center;justify-content:center;color:#cfd6f0}.pad svg{width:30px;height:30px}
+.up,.down{left:30%;width:40%;height:27%}.up{top:0}.down{bottom:0}.left,.right{top:30%;height:40%;width:27%}.left{left:0}.right{right:0}
+.pad .ok{left:27%;top:27%;width:46%;height:46%;border-radius:50%;font-weight:700;font-size:20px;letter-spacing:.08em;background:linear-gradient(160deg,#2c3456,#171d36);border:2px solid var(--a);box-shadow:0 0 22px color-mix(in srgb,var(--a) 35%,transparent),inset 0 2px 6px #0006}
+.lower{display:flex;justify-content:space-between;align-items:center;padding:4px 6px}
+.rocker{display:flex;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:99px;box-shadow:0 8px 18px #0006}
+.rocker button{background:none;width:56px;height:56px;display:flex;align-items:center;justify-content:center;border-radius:50%}.rocker span{font-size:11px;letter-spacing:.14em;color:var(--mute);width:38px;text-align:center}
+.transport{display:flex;justify-content:center;margin-top:16px}.transport .rocker button{width:76px}
+button:active,.big:active,.on-press{transform:scale(.93);filter:brightness(1.35)}
+button{transition:transform .08s,filter .15s,background .15s}
+nav{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-width:480px;display:flex;background:#0d1122f2;backdrop-filter:blur(14px);border-top:1px solid var(--line);padding:8px 8px calc(8px + env(safe-area-inset-bottom))}
+nav button{flex:1;background:none;color:var(--mute);display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;padding:6px 0;border-radius:14px}nav button.on{color:var(--a);background:#ffffff0d}
+.seg{display:flex;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px;margin:8px 0 4px}.seg button{flex:1;background:none;border-radius:11px;padding:10px 4px;font-size:13px;color:var(--mute)}.seg button.on{background:var(--a);color:#000;font-weight:600}
+.row,.item{display:flex;align-items:center;gap:12px;background:var(--card);padding:6px 8px 6px 16px;min-height:54px;border-bottom:1px solid var(--line);font-size:15px}
+.group{border-radius:18px;overflow:hidden;border:1px solid var(--line)}.group>.row:last-child{border-bottom:0}
+.row span{flex:1}select{appearance:none;-webkit-appearance:none;background:#ffffff10;border-radius:11px;padding:10px 14px;text-align:right;text-align-last:right;max-width:56%}option{background:#161b2e}
+input[type=text]{display:block;width:100%;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:15px 16px;margin:10px 0;outline:none}input[type=text]:focus{border-color:var(--a)}
 input[type=file]{display:none}
-#pick .off img{opacity:.25}#grid,#pick{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
-.ph{position:relative}.ph img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:10px;border:3px solid transparent;box-sizing:border-box;display:block}
-.ph.cur img{border-color:#76b900}.ph button{position:absolute;top:4px;right:4px;padding:6px 10px;background:#000a}
-.row{display:flex;align-items:center;gap:10px}.row span{flex:1}.row select{flex:1.4}
-.item{display:flex;align-items:center;gap:10px;background:#171d33;border-radius:12px;padding:10px 12px;margin:8px 0}
-.item div{flex:1;overflow:hidden}.item small{display:block;color:#9aa4c4;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
-#msg{position:fixed;left:16px;right:16px;bottom:12px;background:#76b900;color:#000;border-radius:12px;padding:12px;text-align:center}
-#msg:empty{display:none}p{color:#9aa4c4}
+.big,.go{display:block;width:100%;background:var(--a);color:#000;font-weight:700;text-align:center;border-radius:14px;padding:15px;margin:12px 0}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}.tiles button{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px 10px;font-size:14px;overflow:hidden;text-overflow:ellipsis}
+#grid,#pick{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}#pick .off img{opacity:.25}
+.ph{position:relative}.ph img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:14px;border:3px solid transparent;display:block}
+.ph.cur img{border-color:var(--a)}.ph button{position:absolute;top:8px;right:8px;width:30px;height:30px;border-radius:50%;background:#000b}
+.item{border-radius:14px;margin:8px 0;border:1px solid var(--line);padding:10px 12px}.item div{flex:1;overflow:hidden}.item small{display:block;color:var(--mute);white-space:nowrap;text-overflow:ellipsis;overflow:hidden}.item button{background:#ffffff10;border-radius:10px;padding:9px 12px;font-size:13px}
+#msg{position:fixed;left:50%;transform:translateX(-50%);bottom:92px;width:max-content;max-width:88%;background:#fff;color:#000;border-radius:99px;padding:11px 20px;font-size:14px;text-align:center;box-shadow:0 10px 30px #000a;z-index:5}
+#msg:empty{display:none}[hidden]{display:none!important}
 </style>
-<h2>Jonny's Shield</h2>
-<nav><button data-t="remote" class="on">Remote</button><button data-t="apps">Apps</button><button data-t="look">Look</button><button data-t="photos">Background</button><button data-t="saver">Screensaver</button><button data-t="music">YouTube</button><button data-t="web">Web apps</button></nav>
+<header><span id="dot"></span><h1>Jonny's Shield</h1><button class="chip" id="find"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/></svg>Find remote</button></header>
 
 <section id="remote">
-<button class="big" id="find">&#128276; Find my remote</button>
-<div id="choose" class="keys two"></div>
-<div class="keys">
-<button data-k="back">Back</button><button data-k="up">&#9650;</button><button data-k="home">Home</button>
-<button data-k="left">&#9664;</button><button data-k="ok" class="go2">OK</button><button data-k="right">&#9654;</button>
-<button data-k="voldown">Vol &minus;</button><button data-k="down">&#9660;</button><button data-k="volup">Vol +</button>
-<button data-k="prev">&#9198;</button><button data-k="playpause">&#9199;</button><button data-k="next">&#9197;</button>
-</div>
-<div class="keys two"><button data-k="mute">Mute</button><button data-k="saver">Screensaver</button></div>
-<p><a href="#" id="change" style="color:#9aa4c4">Change which app rings the remote</a></p>
-<p>Arrows and OK work on Jonny's Shield screens. Add this page to your phone's home screen to keep it handy.</p>
+<div id="choose" class="tiles"></div>
+<div class="trio"><button class="round" data-k="back" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><button class="round" data-k="home" aria-label="Home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-7 8 7M6 10v10h12V10"/></svg></button><button class="round" data-k="saver" aria-label="Screensaver"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14A8 8 0 1 1 10 4a7 7 0 0 0 10 10z"/></svg></button></div>
+<div class="pad"><button class="up" data-k="up" aria-label="Up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button><button class="down" data-k="down" aria-label="Down"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><button class="left" data-k="left" aria-label="Left"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button><button class="right" data-k="right" aria-label="Right"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button><button class="ok" data-k="ok" aria-label="OK">OK</button></div>
+<div class="lower"><div class="rocker"><button class="" data-k="voldown" aria-label="Volume down"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg></button><span>VOL</span><button class="" data-k="volup" aria-label="Volume up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div><button class="round" data-k="mute" aria-label="Mute"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4zM17 9l5 6M22 9l-5 6"/></svg></button></div>
+<div class="transport"><div class="rocker"><button class="" data-k="prev" aria-label="Previous"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5h2v14H7zM20 5v14L10 12z"/></svg></button><button class="" data-k="playpause" aria-label="Play or pause"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4 5l10 7-10 7zM16 5h2v14h-2zM20 5h2v14h-2z"/></svg></button><button class="" data-k="next" aria-label="Next"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M15 5h2v14h-2zM4 5l10 7-10 7z"/></svg></button></div></div>
+<p style="text-align:center">Arrows and OK work on Jonny's Shield screens.<br><a href="#" id="change">Change which app finds the remote</a></p>
 </section>
 
-<section id="apps" hidden><p>Tap to open on the TV.</p><div id="applist" class="keys two"></div><div id="linklist" class="keys two"></div></section>
+<section id="apps" hidden><h3>Apps</h3><div id="applist" class="tiles"></div><h3>Your links</h3><div id="linklist" class="tiles"></div></section>
 
-<section id="look" hidden>
-<div class="row"><span>Color</span><select data-l="bg"><option value="0">Midnight</option><option value="1">Pure black</option><option value="2">Ocean</option><option value="3">Forest</option><option value="4">Plum</option><option value="5">Sunset</option><option value="6">Slate</option></select></div>
-<div class="row"><span>Highlight</span><select data-l="accent"><option value="0">Nvidia green</option><option value="1">Sky blue</option><option value="2">White</option><option value="3">Gold</option><option value="4">Red</option><option value="5">Pink</option><option value="6">Purple</option></select></div>
-<div class="row"><span>Tile corners</span><select data-l="shape"><option value="0">Square</option><option value="1">Rounded</option><option value="2">Very round</option></select></div>
-<div class="row"><span>Tiles per row</span><select data-l="cols"><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option></select></div>
-<div class="row"><span>App names</span><select data-l="names"><option value="1">On</option><option value="0">Off</option></select></div>
-<div class="row"><span>Clock</span><select data-l="clock"><option value="1">On</option><option value="0">Off</option></select></div>
-<div class="row"><span>Replace stock home</span><select data-l="takeover"><option value="1">On</option><option value="0">Off</option></select></div>
-<div class="row"><span>Stay awake on home</span><select data-l="awake"><option value="1">On</option><option value="0">Off</option></select></div>
-<div class="row"><span>Screensaver after</span><select data-l="saver_after"><option value="0">Off</option><option value="1">1 minute</option><option value="2">2 minutes</option><option value="5">5 minutes</option><option value="10">10 minutes</option><option value="15">15 minutes</option></select></div>
-<input type="text" data-l="title" placeholder="Screen title" maxlength="40">
-<input type="text" data-l="shelf" placeholder="Second row name" maxlength="40">
-</section>
-
-<section id="photos" hidden>
-<div class="row"><span>Animated</span><select data-s="scene"><option value="0">Off (photos)</option><option value="1">Prism</option><option value="2">Nebula</option><option value="3">Aurora</option><option value="4">Synthwave</option><option value="5">Aquarium</option><option value="6">Fireflies</option><option value="7">Digital rain</option></select></div>
-<div class="row"><span>Speed</span><select data-s="speed"><option value="0">Slow</option><option value="1">Normal</option><option value="2">Fast</option></select></div>
-<div class="row"><span>Amount</span><select data-s="amount"><option value="0">Calm</option><option value="1">Normal</option><option value="2">Lots</option></select></div>
-<div class="row"><span>Tint</span><select data-s="tint"><option value="0">Original</option><option value="1">Warm</option><option value="2">Cool</option><option value="3">Black and white</option></select></div>
-<label class="big">Add photos<input type="file" id="files" accept="image/*" multiple></label>
-<div id="grid"></div>
-<p>Tap a photo to show just that one.</p>
-<div class="row"><span>Show</span><select data-s="mode"><option value="0">One photo</option><option value="1">Slideshow</option></select></div>
-<div class="row"><span>Change every</span><select data-s="seconds"><option value="10">10 seconds</option><option value="30">30 seconds</option><option value="60">1 minute</option><option value="300">5 minutes</option><option value="1800">30 minutes</option></select></div>
-<div class="row"><span>Transition</span><select data-s="transition"><option value="1">Fade</option><option value="2">Slide</option><option value="3">Zoom</option><option value="0">None</option></select></div>
-<div class="row"><span>Movement</span><select data-s="motion"><option value="0">Still</option><option value="1">Slow zoom</option><option value="2">Drift</option></select></div>
-<div class="row"><span>Color</span><select data-s="filter"><option value="0">Original</option><option value="1">Black and white</option><option value="2">Warm</option><option value="3">Cool</option></select></div>
-<div class="row"><span>Darken</span><select data-s="dim"><option value="0">A little</option><option value="1">Medium</option><option value="2">A lot</option></select></div>
-</section>
-
-<section id="saver" hidden>
-<div class="row"><span>Animated</span><select data-v="scene"><option value="0">Off (photos)</option><option value="1">Prism</option><option value="2">Nebula</option><option value="3">Aurora</option><option value="4">Synthwave</option><option value="5">Aquarium</option><option value="6">Fireflies</option><option value="7">Digital rain</option></select></div>
-<div class="row"><span>Speed</span><select data-v="speed"><option value="0">Slow</option><option value="1">Normal</option><option value="2">Fast</option></select></div>
-<div class="row"><span>Amount</span><select data-v="amount"><option value="0">Calm</option><option value="1">Normal</option><option value="2">Lots</option></select></div>
-<div class="row"><span>Tint</span><select data-v="tint"><option value="0">Original</option><option value="1">Warm</option><option value="2">Cool</option><option value="3">Black and white</option></select></div>
-<p>Tap photos to leave them out or put them back.</p>
-<div id="pick"></div>
-<div class="row"><span>Change every</span><select data-v="seconds"><option value="10">10 seconds</option><option value="30">30 seconds</option><option value="60">1 minute</option><option value="300">5 minutes</option><option value="1800">30 minutes</option></select></div>
-<div class="row"><span>Transition</span><select data-v="transition"><option value="1">Fade</option><option value="2">Slide</option><option value="3">Zoom</option><option value="0">None</option></select></div>
-<div class="row"><span>Movement</span><select data-v="motion"><option value="0">Still</option><option value="1">Slow zoom</option><option value="2">Drift</option></select></div>
-<div class="row"><span>Color</span><select data-v="filter"><option value="0">Original</option><option value="1">Black and white</option><option value="2">Warm</option><option value="3">Cool</option></select></div>
-<div class="row"><span>Darken</span><select data-v="dim"><option value="0">A little</option><option value="1">Medium</option><option value="2">A lot</option></select></div>
-<div class="row"><span>Clock</span><select data-v="clock"><option value="0">On</option><option value="1">Off</option></select></div>
-<div class="row"><span>Remote QR code</span><select data-v="qr"><option value="0">On</option><option value="1">Off</option></select></div>
-</section>
-
-<section id="music" hidden>
-<p>Paste a YouTube or YouTube Music link: a song, video, playlist or channel.</p>
+<section id="media" hidden>
+<div class="seg"><button data-s2="music" class="on">YouTube</button><button data-s2="web">Web apps</button></div>
+<div id="music"><p>Paste a YouTube or YouTube Music link: a song, video, playlist or channel.</p>
 <form data-kind="music"><input type="text" name="url" placeholder="Paste link" autocomplete="off"><input type="text" name="name" placeholder="Name, like Chill mix" maxlength="30"><button class="go">Add to TV</button></form>
-<div class="list"></div>
-</section>
-
-<section id="web" hidden>
-<p>Paste the address of a web app or game.</p>
+<div class="list"></div></div>
+<div id="web" hidden><p>Paste the address of a web app or game.</p>
 <form data-kind="web"><input type="text" name="url" placeholder="https://..." autocomplete="off"><input type="text" name="name" placeholder="Name" maxlength="30"><button class="go">Add to TV</button></form>
-<div class="list"></div>
+<div class="list"></div></div>
 </section>
-<div id="msg"></div>
 
+<section id="design" hidden>
+<div class="seg"><button data-s2="look" class="on">Look</button><button data-s2="photos">Background</button><button data-s2="saver">Screensaver</button></div>
+<div id="look"><h3>Style</h3><div class="group">
+<label class="row"><span>Color</span><select data-l="bg"><option value="0">Midnight</option><option value="1">Pure black</option><option value="2">Ocean</option><option value="3">Forest</option><option value="4">Plum</option><option value="5">Sunset</option><option value="6">Slate</option></select></label>
+<label class="row"><span>Highlight</span><select data-l="accent"><option value="0">Nvidia green</option><option value="1">Sky blue</option><option value="2">White</option><option value="3">Gold</option><option value="4">Red</option><option value="5">Pink</option><option value="6">Purple</option></select></label>
+<label class="row"><span>Tile corners</span><select data-l="shape"><option value="0">Square</option><option value="1">Rounded</option><option value="2">Very round</option></select></label>
+<label class="row"><span>Tiles per row</span><select data-l="cols"><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option></select></label>
+<label class="row"><span>App names</span><select data-l="names"><option value="1">On</option><option value="0">Off</option></select></label>
+<label class="row"><span>Clock</span><select data-l="clock"><option value="1">On</option><option value="0">Off</option></select></label>
+</div><h3>Behavior</h3><div class="group">
+<label class="row"><span>Replace stock home</span><select data-l="takeover"><option value="1">On</option><option value="0">Off</option></select></label>
+<label class="row"><span>Stay awake on home</span><select data-l="awake"><option value="1">On</option><option value="0">Off</option></select></label>
+<label class="row"><span>Screensaver after</span><select data-l="saver_after"><option value="0">Off</option><option value="1">1 minute</option><option value="2">2 minutes</option><option value="5">5 minutes</option><option value="10">10 minutes</option><option value="15">15 minutes</option></select></label>
+</div><h3>Names</h3>
+<input type="text" data-l="title" placeholder="Screen title" maxlength="40"><input type="text" data-l="shelf" placeholder="Second row name" maxlength="40">
+</div>
+<div id="photos" hidden><h3>Animated</h3><div class="group">
+<label class="row"><span>Scene</span><select data-s="scene"><option value="0">Off (photos)</option><option value="1">Prism</option><option value="2">Nebula</option><option value="3">Aurora</option><option value="4">Synthwave</option><option value="5">Aquarium</option><option value="6">Fireflies</option><option value="7">Digital rain</option></select></label>
+<label class="row"><span>Speed</span><select data-s="speed"><option value="0">Slow</option><option value="1">Normal</option><option value="2">Fast</option></select></label>
+<label class="row"><span>Amount</span><select data-s="amount"><option value="0">Calm</option><option value="1">Normal</option><option value="2">Lots</option></select></label>
+<label class="row"><span>Tint</span><select data-s="tint"><option value="0">Original</option><option value="1">Warm</option><option value="2">Cool</option><option value="3">Black and white</option></select></label>
+</div><h3>Your photos</h3><label class="big">Add photos<input type="file" id="files" accept="image/*" multiple></label><div id="grid"></div><p>Tap a photo to show just that one.</p><div class="group">
+<label class="row"><span>Show</span><select data-s="mode"><option value="0">One photo</option><option value="1">Slideshow</option></select></label>
+<label class="row"><span>Change every</span><select data-s="seconds"><option value="10">10 seconds</option><option value="30">30 seconds</option><option value="60">1 minute</option><option value="300">5 minutes</option><option value="1800">30 minutes</option></select></label>
+<label class="row"><span>Transition</span><select data-s="transition"><option value="1">Fade</option><option value="2">Slide</option><option value="3">Zoom</option><option value="0">None</option></select></label>
+<label class="row"><span>Movement</span><select data-s="motion"><option value="0">Still</option><option value="1">Slow zoom</option><option value="2">Drift</option></select></label>
+<label class="row"><span>Color</span><select data-s="filter"><option value="0">Original</option><option value="1">Black and white</option><option value="2">Warm</option><option value="3">Cool</option></select></label>
+<label class="row"><span>Darken</span><select data-s="dim"><option value="0">A little</option><option value="1">Medium</option><option value="2">A lot</option></select></label>
+</div></div>
+<div id="saver" hidden><h3>Animated</h3><div class="group">
+<label class="row"><span>Scene</span><select data-v="scene"><option value="0">Off (photos)</option><option value="1">Prism</option><option value="2">Nebula</option><option value="3">Aurora</option><option value="4">Synthwave</option><option value="5">Aquarium</option><option value="6">Fireflies</option><option value="7">Digital rain</option></select></label>
+<label class="row"><span>Speed</span><select data-v="speed"><option value="0">Slow</option><option value="1">Normal</option><option value="2">Fast</option></select></label>
+<label class="row"><span>Amount</span><select data-v="amount"><option value="0">Calm</option><option value="1">Normal</option><option value="2">Lots</option></select></label>
+<label class="row"><span>Tint</span><select data-v="tint"><option value="0">Original</option><option value="1">Warm</option><option value="2">Cool</option><option value="3">Black and white</option></select></label>
+</div><h3>Photos</h3><p>Tap to leave a photo out or put it back.</p><div id="pick"></div><div class="group">
+<label class="row"><span>Change every</span><select data-v="seconds"><option value="10">10 seconds</option><option value="30">30 seconds</option><option value="60">1 minute</option><option value="300">5 minutes</option><option value="1800">30 minutes</option></select></label>
+<label class="row"><span>Transition</span><select data-v="transition"><option value="1">Fade</option><option value="2">Slide</option><option value="3">Zoom</option><option value="0">None</option></select></label>
+<label class="row"><span>Movement</span><select data-v="motion"><option value="0">Still</option><option value="1">Slow zoom</option><option value="2">Drift</option></select></label>
+<label class="row"><span>Color</span><select data-v="filter"><option value="0">Original</option><option value="1">Black and white</option><option value="2">Warm</option><option value="3">Cool</option></select></label>
+<label class="row"><span>Darken</span><select data-v="dim"><option value="0">A little</option><option value="1">Medium</option><option value="2">A lot</option></select></label>
+<label class="row"><span>Clock</span><select data-v="clock"><option value="0">On</option><option value="1">Off</option></select></label>
+<label class="row"><span>Remote QR code</span><select data-v="qr"><option value="0">On</option><option value="1">Off</option></select></label>
+</div></div>
+</section>
+
+<nav><button data-t="remote" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="5"/><circle cx="12" cy="8" r="2"/></svg>Remote</button><button data-t="apps"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/></svg>Apps</button><button data-t="media"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M10 8.5l6 3.5-6 3.5z"/></svg>Media</button><button data-t="design"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c2 0 1.5-2 1.5-3s1-1.5 3-1.5c3 0 4.5-1.5 4.5-4C21 7 17 3 12 3zM7.5 11h.01M11 7.5h.01M16 9h.01"/></svg>Design</button></nav>
+<div id="msg"></div>
 <script>
 var k = new URLSearchParams(location.search).get('k'), timer;
 var $ = function (s) { return document.querySelector(s) }, all = function (s) { return document.querySelectorAll(s) };
@@ -108,6 +124,8 @@ function post(path, q, body) {
 function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e }
 function load() {
   return fetch(url('/state')).then(function (r) { if (!r.ok) throw 0; return r.json() }).then(function (s) {
+    $('#dot').className = '';
+    document.documentElement.style.setProperty('--a', ['#76b900', '#38bdf8', '#ffffff', '#ffc53d', '#ff5252', '#ff6fb5', '#a78bfa'][s.look.accent]);
     var g = $('#grid'); g.textContent = '';
     s.photos.forEach(function (id) {
       var d = el('div', 'ph' + (s.mode == 0 && s.current == id ? ' cur' : '')), i = el('img'), x = el('button', '', '✕');
@@ -139,12 +157,20 @@ function load() {
       x.onclick = function () { post('/removelink', {id: l.key}).then(load) };
       d.append(t, x); lists[l.type == 'web' ? 1 : 0].append(d);
     });
-  }).catch(function () { say(LOST) });
+  }).catch(function () { $('#dot').className = 'off'; say(LOST) });
 }
 all('nav button').forEach(function (b) {
   b.onclick = function () {
     all('nav button').forEach(function (o) { o.classList.toggle('on', o == b) });
     all('section').forEach(function (s) { s.hidden = s.id != b.dataset.t });
+    window.scrollTo(0, 0);
+  };
+});
+all('.seg button').forEach(function (b) {
+  b.onclick = function () {
+    b.parentNode.querySelectorAll('button').forEach(function (o) {
+      o.classList.toggle('on', o == b); $('#' + o.dataset.s2).hidden = o != b;
+    });
   };
 });
 all('select[data-s]').forEach(function (sel) {
@@ -157,34 +183,19 @@ all('[data-l]').forEach(function (e) {
   e.onchange = function () { var q = {}; q[e.dataset.l] = e.value; post('/set', q).then(load) };
 });
 all('[data-k]').forEach(function (b) {
-  b.onclick = function () {
-    if (navigator.vibrate) navigator.vibrate(15);
-    post('/key', {do: b.dataset.k});
-  };
-});
-function chooseFinder() {
-  fetch(url('/apps')).then(function (r) { return r.json() }).then(function (apps) {
-    var box = $('#choose'); box.textContent = '';
-    apps.forEach(function (a) {
-      var b = el('button', '', a.name);
-      b.onclick = function () { box.textContent = ''; post('/finder', {id: a.id}).then(findRemote) };
-      box.append(b);
+  var k = b.dataset.k, wait, again, held = false;
+  function press() { if (navigator.vibrate) navigator.vibrate(12); post('/key', {do: k}) }
+  function stop() { clearTimeout(wait); clearInterval(again) }
+  if (/^(up|down|left|right|volup|voldown)$/.test(k)) {
+    b.addEventListener('pointerdown', function () {
+      held = false; stop();
+      wait = setTimeout(function () { held = true; press(); again = setInterval(press, 180) }, 400);
     });
-  }).catch(function () { say(LOST) });
-}
-function findRemote() {
-  return fetch(url('/findremote'), {method: 'POST'}).then(function (r) {
-    if (r.status === 409) chooseFinder();
-    return r.text().then(say);
-  }).catch(function () { say(LOST) });
-}
-$('#find').onclick = findRemote;
-$('#change').onclick = function (e) { e.preventDefault(); chooseFinder() };
-// the screensaver's code asks for a ring; drop that from the address so a bookmark doesn't repeat it
-if (new URLSearchParams(location.search).has('find')) {
-  history.replaceState(null, '', location.pathname + '?k=' + encodeURIComponent(k));
-  findRemote();
-}
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (n) { b.addEventListener(n, stop) });
+    b.addEventListener('contextmenu', function (e) { e.preventDefault() });
+  }
+  b.onclick = function () { if (held) { held = false; return } press() };
+});
 fetch(url('/apps')).then(function (r) { if (!r.ok) throw 0; return r.json() }).then(function (apps) {
   apps.forEach(function (a) {
     var b = el('button', '', a.name);
