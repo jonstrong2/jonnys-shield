@@ -20,6 +20,8 @@ input[type=file]{display:none}
 <nav><button data-t="remote" class="on">Remote</button><button data-t="apps">Apps</button><button data-t="look">Look</button><button data-t="photos">Background</button><button data-t="saver">Screensaver</button><button data-t="music">YouTube</button><button data-t="web">Web apps</button></nav>
 
 <section id="remote">
+<button class="big" id="find">&#128276; Find my remote</button>
+<div id="choose" class="keys two"></div>
 <div class="keys">
 <button data-k="back">Back</button><button data-k="up">&#9650;</button><button data-k="home">Home</button>
 <button data-k="left">&#9664;</button><button data-k="ok" class="go2">OK</button><button data-k="right">&#9654;</button>
@@ -27,6 +29,7 @@ input[type=file]{display:none}
 <button data-k="prev">&#9198;</button><button data-k="playpause">&#9199;</button><button data-k="next">&#9197;</button>
 </div>
 <div class="keys two"><button data-k="mute">Mute</button><button data-k="saver">Screensaver</button></div>
+<p><a href="#" id="change" style="color:#9aa4c4">Change which app rings the remote</a></p>
 <p>Arrows and OK work on Jonny's Shield screens. Add this page to your phone's home screen to keep it handy.</p>
 </section>
 
@@ -159,6 +162,29 @@ all('[data-k]').forEach(function (b) {
     post('/key', {do: b.dataset.k});
   };
 });
+function chooseFinder() {
+  fetch(url('/apps')).then(function (r) { return r.json() }).then(function (apps) {
+    var box = $('#choose'); box.textContent = '';
+    apps.forEach(function (a) {
+      var b = el('button', '', a.name);
+      b.onclick = function () { box.textContent = ''; post('/finder', {id: a.id}).then(findRemote) };
+      box.append(b);
+    });
+  }).catch(function () { say(LOST) });
+}
+function findRemote() {
+  return fetch(url('/findremote'), {method: 'POST'}).then(function (r) {
+    if (r.status === 409) chooseFinder();
+    return r.text().then(say);
+  }).catch(function () { say(LOST) });
+}
+$('#find').onclick = findRemote;
+$('#change').onclick = function (e) { e.preventDefault(); chooseFinder() };
+// the screensaver's code asks for a ring; drop that from the address so a bookmark doesn't repeat it
+if (new URLSearchParams(location.search).has('find')) {
+  history.replaceState(null, '', location.pathname + '?k=' + encodeURIComponent(k));
+  findRemote();
+}
 fetch(url('/apps')).then(function (r) { if (!r.ok) throw 0; return r.json() }).then(function (apps) {
   apps.forEach(function (a) {
     var b = el('button', '', a.name);

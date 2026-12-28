@@ -40,7 +40,7 @@ class SaverView extends FrameLayout {
             code = null;
         } else {
             code = new ImageView(c);
-            code.setImageBitmap(MainActivity.qr(url));
+            code.setImageBitmap(MainActivity.qr(url + "&find=1"));  // scanning rings a lost remote
             code.setAlpha(0.85f);
             addView(code, codePlace());
         }

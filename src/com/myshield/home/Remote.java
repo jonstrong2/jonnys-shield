@@ -86,11 +86,17 @@ class Remote implements PhoneServer.Handler {
         try {
             if (!post && path.equals("/apps")) return PhoneServer.Reply.text(200, apps().toString());
             if (post && path.equals("/key")) return PhoneServer.Reply.text(200, key(q.get("do")));
-            if (post && path.equals("/launch")) {
-                PackageManager pm = context.getPackageManager();
-                Intent i = pm.getLeanbackLaunchIntentForPackage(q.get("id"));
-                if (i == null) i = pm.getLaunchIntentForPackage(q.get("id"));
-                return PhoneServer.Reply.text(200, show(i));
+            if (post && path.equals("/launch")) return PhoneServer.Reply.text(200, show(launcher(q.get("id"))));
+            if (post && path.equals("/findremote")) {
+                String pkg = finder();
+                // 409 tells the phone page to ask which app it is
+                if (pkg == null) return PhoneServer.Reply.text(409, "Which app rings your remote? Pick it once.");
+                show(launcher(pkg));
+                return PhoneServer.Reply.text(200, "Ringing your remote. Listen for it.");
+            }
+            if (post && path.equals("/finder")) {
+                prefs(context).edit().putString("finder", q.get("id")).apply();
+                return PhoneServer.Reply.text(200, "Saved.");
             }
             if (post && path.equals("/openlink")) {
                 JSONArray links = library.links();
@@ -106,6 +112,30 @@ class Remote implements PhoneServer.Handler {
             return PhoneServer.Reply.text(500, "The TV couldn't do that.");
         }
         return library.handle(post, path, q, body);
+    }
+
+    private Intent launcher(String pkg) {
+        PackageManager pm = context.getPackageManager();
+        Intent i = pm.getLeanbackLaunchIntentForPackage(pkg);
+        return i != null ? i : pm.getLaunchIntentForPackage(pkg);
+    }
+
+    /** The app you picked, or else the only one that sounds like a remote finder. */
+    private String finder() throws JSONException {
+        String saved = prefs(context).getString("finder", "");
+        if (!saved.isEmpty() && launcher(saved) != null) return saved;
+        JSONArray all = apps();
+        String found = null;
+        int matches = 0;
+        for (int i = 0; i < all.length(); i++) {
+            JSONObject a = all.getJSONObject(i);
+            String name = (a.getString("name") + " " + a.getString("id")).toLowerCase(Locale.US);
+            if (name.contains("remote") && name.matches(".*(find|locat|\\bring).*")) {
+                found = a.getString("id");
+                matches++;
+            }
+        }
+        return matches == 1 ? found : null;
     }
 
     private JSONArray apps() throws JSONException {
