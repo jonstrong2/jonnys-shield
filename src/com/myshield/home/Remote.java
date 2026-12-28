@@ -91,8 +91,11 @@ class Remote implements PhoneServer.Handler {
                 String pkg = finder();
                 // 409 tells the phone page to ask which app it is
                 if (pkg == null) return PhoneServer.Reply.text(409, "Which app rings your remote? Pick it once.");
-                show(launcher(pkg));
-                return PhoneServer.Reply.text(200, "Ringing your remote. Listen for it.");
+                Intent i = launcher(pkg);
+                // start it from scratch: an app that is still open would only come forward, without ringing
+                if (i != null) i.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK);
+                String result = show(i);
+                return PhoneServer.Reply.text(200, result.startsWith("Opening") ? "Ringing your remote. Listen for it." : result);
             }
             if (post && path.equals("/finder")) {
                 prefs(context).edit().putString("finder", q.get("id")).apply();

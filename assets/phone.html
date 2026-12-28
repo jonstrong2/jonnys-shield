@@ -39,8 +39,15 @@ input[type=file]{display:none}
 .item{border-radius:14px;margin:8px 0;border:1px solid var(--line);padding:10px 12px}.item div{flex:1;overflow:hidden}.item small{display:block;color:var(--mute);white-space:nowrap;text-overflow:ellipsis;overflow:hidden}.item button{background:#ffffff10;border-radius:10px;padding:9px 12px;font-size:13px}
 #msg{position:fixed;left:50%;transform:translateX(-50%);bottom:92px;width:max-content;max-width:88%;background:#fff;color:#000;border-radius:99px;padding:11px 20px;font-size:14px;text-align:center;box-shadow:0 10px 30px #000a;z-index:5}
 #msg:empty{display:none}[hidden]{display:none!important}
+html,body{overscroll-behavior:none}body{touch-action:manipulation}
+header h1{white-space:nowrap}@media(max-width:380px){header h1{font-size:16px}}
+/* the remote fills the screen exactly, with nothing to scroll */
+#remote:not([hidden]){display:flex;flex-direction:column;justify-content:space-evenly;height:calc(100vh - 186px);height:calc(100dvh - 186px - env(safe-area-inset-bottom));min-height:420px}
+#remote .pad{width:min(76vw,310px,36vh);width:min(76vw,310px,36dvh);height:auto;aspect-ratio:1;margin:0 auto}
+#remote .round{width:min(66px,8.5vh);height:min(66px,8.5vh)}#remote .transport{margin:0}#remote p{margin:0}
+#remote #choose{max-height:40vh;overflow:auto;flex:none}#remote #choose:empty{display:none}
 </style>
-<header><span id="dot"></span><h1>Jonny's Shield</h1><button class="chip" id="find"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/></svg>Find remote</button></header>
+<header><span id="dot"></span><h1>Jonny's Shield</h1><button class="chip" id="full" aria-label="Full screen">&#x26F6;</button><button class="chip" id="find"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/></svg>Find remote</button></header>
 
 <section id="remote">
 <div id="choose" class="tiles"></div>
@@ -196,6 +203,36 @@ all('[data-k]').forEach(function (b) {
   }
   b.onclick = function () { if (held) { held = false; return } press() };
 });
+// Find my remote: the button, and the screensaver's QR code, which rings as soon as it is scanned
+function chooseFinder() {
+  fetch(url('/apps')).then(function (r) { return r.json() }).then(function (apps) {
+    all('nav button')[0].click();
+    var box = $('#choose'); box.textContent = '';
+    apps.forEach(function (a) {
+      var b = el('button', '', a.name);
+      b.onclick = function () { box.textContent = ''; post('/finder', {id: a.id}).then(findRemote) };
+      box.append(b);
+    });
+  }).catch(function () { say(LOST) });
+}
+function findRemote() {
+  return fetch(url('/findremote'), {method: 'POST'}).then(function (r) {
+    if (r.status === 409) chooseFinder();
+    return r.text().then(say);
+  }).catch(function () { say(LOST) });
+}
+$('#find').onclick = findRemote;
+$('#change').onclick = function (e) { e.preventDefault(); chooseFinder() };
+if (new URLSearchParams(location.search).has('find')) {
+  history.replaceState(null, '', location.pathname + '?k=' + encodeURIComponent(k));
+  findRemote();
+}
+// Full screen needs a tap: the first press on the remote asks for it, and the corner button toggles it.
+var root = document.documentElement, asked = false;
+function fullScreen() { if (root.requestFullscreen) root.requestFullscreen({navigationUI: 'hide'}).catch(function () {}) }
+if (!root.requestFullscreen) $('#full').hidden = true;
+$('#full').onclick = function () { if (document.fullscreenElement) document.exitFullscreen(); else fullScreen() };
+$('#remote').addEventListener('click', function () { if (!asked) { asked = true; if (!document.fullscreenElement) fullScreen() } });
 fetch(url('/apps')).then(function (r) { if (!r.ok) throw 0; return r.json() }).then(function (apps) {
   apps.forEach(function (a) {
     var b = el('button', '', a.name);
