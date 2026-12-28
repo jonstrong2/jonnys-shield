@@ -17,7 +17,7 @@ Snake, Number Merge, Brick Breaker, Dodge and Memory Match, all played with the 
 Open the app, choose **Customize > Turn on the 'always on' service**, then turn on **Jonny's Shield: always on**.
 
 ## Screensaver
-Open **Create screensaver**, choose the style, preview it, then choose **Set as Shield screensaver** and pick **Jonny's Shield**.
+Open **Create screensaver**, choose the style, preview it, and set **Start after**. It starts by itself while the home screen is idle. **Also use in other apps** opens the Shield's own screensaver list, if it offers one.
 
 ## Updates
 Choose **Customize > Update**, then confirm **Install**.

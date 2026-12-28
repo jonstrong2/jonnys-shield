@@ -49,6 +49,54 @@ public class MainActivity extends Activity {
     private Dialog phoneDialog;
     private String updateState = "Check";
     private boolean updating;
+    private Dialog saverDialog;
+    private boolean resumed, saverDone;
+    private final Handler idle = new Handler();
+
+    private final Runnable startSaver = new Runnable() {
+        public void run() {
+            // wait while a menu is open
+            if (hasWindowFocus()) showSaver();
+            else idle.postDelayed(this, 60000);
+        }
+    };
+
+    // after an hour, stop holding the screen on so the Shield can rest
+    private final Runnable letRest = new Runnable() {
+        public void run() {
+            saverDone = true;
+            keepScreen();
+            if (saverDialog != null) saverDialog.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        }
+    };
+
+    private int saverAfter() { return prefs.getInt("saver_after", 5); }
+
+    private void keepScreen() {
+        boolean on = prefs.getBoolean("awake", false) || (saverAfter() > 0 && !saverDone)
+                || (phoneDialog != null && phoneDialog.isShowing());
+        if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    }
+
+    private void resetIdle() {
+        idle.removeCallbacks(startSaver);
+        idle.removeCallbacks(letRest);
+        saverDone = false;
+        keepScreen();
+        if (resumed && saverAfter() > 0) idle.postDelayed(startSaver, saverAfter() * 60000L);
+    }
+
+    @Override public boolean dispatchKeyEvent(KeyEvent e) {
+        resetIdle();
+        return super.dispatchKeyEvent(e);
+    }
+
+    @Override protected void onPause() {
+        resumed = false;
+        idle.removeCallbacks(startSaver);
+        super.onPause();
+    }
 
     private static class App {
         String pkg, label;
@@ -86,15 +134,19 @@ public class MainActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        resumed = true;
         loadApps();
         draw();
         slides.start();
+        resetIdle();
         if (!prefs.contains("favs") && !picking) pickFavorites();
     }
 
     @Override protected void onStop() {
         closePhone();
         slides.stop();
+        idle.removeCallbacks(letRest);
+        if (saverDialog != null) saverDialog.dismiss();
         super.onStop();
     }
 
@@ -240,8 +292,7 @@ public class MainActivity extends Activity {
     }
 
     private void draw() {
-        if (prefs.getBoolean("awake", false)) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        keepScreen();
         final String keep = focusPkg;
 
         LinearLayout root = column();
@@ -291,9 +342,6 @@ public class MainActivity extends Activity {
         content.removeAllViews();
         content.addView(root);
         slides.refresh(BG[prefs.getInt("bg", 0)]);
-        if (phoneDialog != null && phoneDialog.isShowing()) {
-            getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        }
         View focus = keep == null ? null : root.findViewWithTag(keep);
         if (focus == null) focus = page.findViewWithTag("#first");
         if (focus == null) focus = firstFocusable(page);  // apps, not the top bar
@@ -715,11 +763,22 @@ public class MainActivity extends Activity {
             public String value() { return library.saverClock() ? "On" : "Off"; }
             public void step(int d) { prefs.edit().putInt("saver_clock", library.saverClock() ? 1 : 0).apply(); }
         });
+        panel.option("Start after", new Panel.Option() {
+            private final int[] minutes = {0, 1, 2, 5, 10, 15};
+            public String value() { return saverAfter() == 0 ? "Off" : saverAfter() + " min"; }
+            public void step(int d) {
+                int i = 0;
+                while (i < minutes.length - 1 && minutes[i] != saverAfter()) i++;
+                prefs.edit().putInt("saver_after", minutes[wrap(i + (d == 0 ? 1 : d), minutes.length)]).apply();
+                resetIdle();
+            }
+        });
+        panel.note("Starts by itself while Jonny's Shield is on screen.");
         panel.section("Finish");
         panel.action("Preview", new Runnable() {
-            public void run() { preview(); }
+            public void run() { showSaver(); }
         });
-        panel.action("Set as Shield screensaver", new Runnable() {
+        panel.action("Also use in other apps", new Runnable() {
             public void run() {
                 toast("Choose Jonny's Shield in the list");
                 open(new Intent(Settings.ACTION_DREAM_SETTINGS));
@@ -728,18 +787,29 @@ public class MainActivity extends Activity {
         panel.show();
     }
 
-    /** Full screen until you press Back or select. */
-    private void preview() {
+    /** Full screen until any button is pressed. */
+    private void showSaver() {
+        if (saverDialog != null) return;
         final Dialog d = new Dialog(this, android.R.style.Theme_Black_NoTitleBar_Fullscreen);
-        SaverView v = new SaverView(this);
-        v.setFocusable(true);
-        v.setClickable(true);
-        v.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View x) { d.dismiss(); }
+        d.setContentView(new SaverView(this));
+        d.setOnKeyListener(new DialogInterface.OnKeyListener() {
+            public boolean onKey(DialogInterface x, int code, KeyEvent e) {
+                if (e.getAction() == KeyEvent.ACTION_DOWN) d.dismiss();
+                return true;
+            }
         });
-        d.setContentView(v);
+        d.setOnDismissListener(new DialogInterface.OnDismissListener() {
+            public void onDismiss(DialogInterface x) {
+                saverDialog = null;
+                slides.start();
+                if (resumed) resetIdle();
+            }
+        });
+        saverDialog = d;
+        slides.stop();
+        d.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        idle.postDelayed(letRest, 60 * 60000L);
         d.show();
-        v.requestFocus();
     }
 
     private void customize() {
