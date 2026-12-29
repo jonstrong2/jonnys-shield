@@ -13,8 +13,9 @@ var GX = -64, GZ = -90, GW = 129, GD = 137, VOID = -999;
 function Level(id) {
   this.id = id; this.theme = THEMES[id];
   this.solids = []; this.ops = []; this.enemies = []; this.stars = []; this.paths = []; this.slides = []; this.kill = -14;
-  this.base = 0; this.bounds = {x0: -46, x1: 46, z0: -70, z1: 26};
+  this.base = 0; this.gx = GX; this.gz = GZ; this.gw = GW; this.gd = GD; this.cs = 1; this.bounds = {x0: -46, x1: 46, z0: -70, z1: 26};
 }
+Level.prototype.setGrid = function (x, z, w, d, cell) { this.gx = x; this.gz = z; this.gw = w; this.gd = d; this.cs = cell; };
 // ---- shaping the ground (later shapes go on top) ----
 Level.prototype.op = function (f) { this.ops.push(f); };
 function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
@@ -49,11 +50,11 @@ Level.prototype.star = function (x, z, lift, y) { this.stars.push({x: x, z: z, l
 
 // Turns the shapes into a grid, so what you see is exactly what you stand on.
 Level.prototype.build = function () {
-  var g = this.grid = new Float32Array(GW * GD), i, j, k;
-  for (j = 0; j < GD; j++) for (i = 0; i < GW; i++) {
-    var x = GX + i, z = GZ + j, y = this.base;
+  var g = this.grid = new Float32Array(this.gw * this.gd), i, j, k;
+  for (j = 0; j < this.gd; j++) for (i = 0; i < this.gw; i++) {
+    var x = this.gx + i * this.cs, z = this.gz + j * this.cs, y = this.base;
     for (k = 0; k < this.ops.length; k++) y = this.ops[k](x, z, y);
-    g[j * GW + i] = y;
+    g[j * this.gw + i] = y;
   }
   var self = this;
   this.stars = this.stars.map(function (s) {
@@ -62,12 +63,12 @@ Level.prototype.build = function () {
     return [s.x, s.y !== undefined ? s.y : top + s.lift, s.z];
   });
   this.spawn[1] = this.h(this.spawn[0], this.spawn[2]) === VOID ? 0 : this.h(this.spawn[0], this.spawn[2]);
-  if (this.cage) this.cage[1] = this.h(this.cage[0], this.cage[2]);
+  if (this.cage) this.cage[1] = this.cageY !== undefined ? this.cageY : this.h(this.cage[0], this.cage[2]);
   return this;
 };
-Level.prototype.cell = function (i, j) { return i < 0 || j < 0 || i >= GW || j >= GD ? VOID : this.grid[j * GW + i]; };
+Level.prototype.cell = function (i, j) { return i < 0 || j < 0 || i >= this.gw || j >= this.gd ? VOID : this.grid[j * this.gw + i]; };
 Level.prototype.h = function (x, z) {
-  var fx = x - GX, fz = z - GZ, i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j;
+  var fx = (x - this.gx) / this.cs, fz = (z - this.gz) / this.cs, i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j;
   var near = this.cell(Math.round(fx), Math.round(fz));
   if (near === VOID) return VOID;
   var a = this.cell(i, j), b = this.cell(i + 1, j), c = this.cell(i, j + 1), d = this.cell(i + 1, j + 1);

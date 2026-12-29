@@ -85,7 +85,10 @@ var Audio3 = (function () {
       nextLine();
     },
     // the hero's little shouts play over the top
-    yell: function (key) { if (ac && !speaking) clip(key, start); },
+    yell: function (key) {
+      var same = [key, key + 'b', key + 'c'].filter(function (k) { return CLIPS[k]; });
+      if (ac && !speaking && same.length) clip(same[Math.floor(Math.random() * same.length)], start);
+    },
     play: function (name, n) {
       if (!ac) return;
       var t = ac.currentTime;
@@ -98,6 +101,8 @@ var Audio3 = (function () {
       if (name === 'pop') { hiss(t, 0.1, 0.9, 2000); tone(700, t, 0.1, 'sine', 0.5, null, 1400); }
       if (name === 'splash') hiss(t, 0.5, 0.7, 700);
       if (name === 'boing') tone(160, t, 0.45, 'sine', 0.9, null, 700);
+      if (name === 'plop') { tone(520, t, 0.09, 'sine', 0.9, null, 130); hiss(t, 0.05, 0.3, 700); }
+      if (name === 'coin') { tone(hz(79 + (n || 0)), t, 0.09, 'square', 0.16); tone(hz(86 + (n || 0)), t + 0.05, 0.18, 'triangle', 0.45); }
       if (name === 'bump') tone(220, t, 0.25, 'sine', 0.7, null, 110);
       if (name === 'open') [60, 64, 67, 72, 76, 79].forEach(function (m, i) { tone(hz(m), t + i * 0.1, 0.4, 'square', 0.25); });
       if (name === 'claw') tone(90, t, 0.7, 'sawtooth', 0.35, null, 60);

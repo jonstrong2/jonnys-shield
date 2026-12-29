@@ -1,4 +1,4 @@
-// Eleanor's Crib Life Adventure. No lives and no timer: a missed jump just floats you back a little way.
+// Eleanor's Crib Life Adventure. No timer. A missed jump floats you back; run out of hearts and you flop and start the world again.
 var view = document.getElementById('gl'), hud = document.getElementById('hud'), c = hud.getContext('2d'), W = 1280, H = 720;
 hud.width = W; hud.height = H;
 var renderer = new T.WebGLRenderer({canvas: view, antialias: true, powerPreference: 'high-performance'});
@@ -10,7 +10,7 @@ var pads = {}, scene, level, hero, shadow, t = 0, screen = 'title', paused = fal
 var foes = [], darts = [], bits = [], stars = [], doors = [], stands = [], friends = [], cage = null, portal = null, boss = null;
 var me, safe = [], camAngle = Math.PI, banner = null, subtitle = null, fps = 60, frames = 0, fpsAt = 0, wonAt = 0;
 var LINES = {
-  welcome: 'The Claw Machine took your friends! Walk into the shining door.', locked: 'Save the doll before it first.', allbop: 'All the toys! A bonus star appeared!',
+  welcome: 'The Claw Machine took your friends! Walk into a golden door.', locked: 'Save the doll before it first.', allbop: 'All the toys! A bonus star appeared!',
   cage: 'There is the cage! Shoot the lock!', saved: 'You saved your friend!', door: 'A new door is open!', outfit: 'New outfit unlocked! Find it in the playroom.',
   claw1: 'Grabby grabby! You can’t catch me!', claw2: 'Hey! My button!', claw3: 'Oh no. My batteries.', win: 'You did it! Every doll is free!',
   jumpTip: 'Press A to jump. Jump again right when you land to go higher!', shootTip: 'Press B to shoot darts.',
@@ -31,9 +31,9 @@ function fillSave() { ORDER.forEach(function (i) { if (!save.stars[i]) save.star
 fillSave();
 function keep() { try { localStorage.setItem('eleanor-save', JSON.stringify(save)); } catch (e) {} }
 ['music', 'voice', 'sound'].forEach(function (k) { Audio3.set(k, save.vol[k]); });
-function starCount(id) { if (id) return save.stars[id].filter(Boolean).length; return ORDER.reduce(function (n, i) { return n + starCount(i); }, 0); }
+function starCount(id) { if (id) return (save.stars[id] || []).filter(Boolean).length; return ORDER.reduce(function (n, i) { return n + starCount(i); }, 0); }
 // the first five open one after another; the five new worlds all open once Pip is safe
-function isOpen(i) { return i === 0 || (i < 5 ? !!save.saved[ORDER[i - 1]] : !!save.saved.l1); }
+function isOpen() { return true; }
 function outfit() { return OUTFITS.filter(function (o) { return o.id === save.outfit; })[0] || OUTFITS[0]; }
 
 function say(key, now) { Audio3.say(key, now); if (LINES[key]) subtitle = {text: LINES[key], at: t}; }
@@ -88,14 +88,16 @@ function go(id) {
   scene.add(new T.HemisphereLight('#ffffff', '#a58fb0', 0.72));
   var sun = new T.DirectionalLight('#fff3d6', 0.5); sun.position.set(20, 40, 25); scene.add(sun);
   var l = new Lump();
+  var big = !!level.scenery;
   level.solids.forEach(function (s, i) {
     s.bx = s.x; s.by = s.y; s.bz = s.z; s.dx = s.dy = s.dz = 0;
     if (s.move) { var one = new Lump(); if (s.ride) rideShape(one, s); else platformShape(one, s, th, 0, 0, 0, i); s.mesh = one.mesh(); s.mesh.position.set(s.x, s.y, s.z); scene.add(s.mesh); }
-    else platformShape(l, s, th, s.x, s.y, s.z, i);
+    else if (!big) platformShape(l, s, th, s.x, s.y, s.z, i);
   });
-  decorate(l, level);
-  scene.add(l.mesh()); scene.add(groundMesh(level));
-  if (th.water && level.water !== undefined) { var water = new T.Mesh(new T.PlaneGeometry(420, 420), new T.MeshPhongMaterial({color: th.water, transparent: true, opacity: 0.82, shininess: 80})); water.rotation.x = -Math.PI / 2; water.position.y = level.water === undefined ? -30 : level.water; scene.add(water); }
+  roofs = []; flakes = null;
+  if (big) buildBigWorld(scene, level);
+  else { decorate(l, level); scene.add(l.mesh()); scene.add(groundMesh(level)); }
+  if (th.water && level.water !== undefined) { var water = new T.Mesh(new T.PlaneGeometry(big ? 208 : 420, big ? 208 : 420), new T.MeshPhongMaterial({color: th.water, transparent: true, opacity: 0.82, shininess: 80})); water.rotation.x = -Math.PI / 2; water.position.y = level.water === undefined ? -30 : level.water; scene.add(water); }
 
   foes = []; darts = []; bits = []; stars = []; doors = []; stands = []; friends = []; cage = portal = boss = null; wonAt = 0; subtitle = null;
   job = null; gift = null;
@@ -107,18 +109,20 @@ function go(id) {
     else makeCage(level.cage[0], level.cage[1], level.cage[2], level.doll);
   }
   hero = makeDoll('hero', outfit()); var gun = makeGun(); gun.position.set(0.46, -0.52, 0.12); hero.userData.arms[1].add(gun); scene.add(hero);
+  health = MAX_HALF; healers = []; healWait = 0; holdNew = -1;
   shadow = new T.Mesh(DISC, new T.MeshBasicMaterial({color: '#1b1038', transparent: true, opacity: 0.38, depthWrite: false})); shadow.rotation.x = -Math.PI / 2; scene.add(shadow);
   me = {x: level.spawn[0], y: level.spawn[1], z: level.spawn[2], vx: 0, vz: 0, vy: 0, face: Math.PI, ground: TERRAIN, stage: 0, landed: -9, lastGround: 0, buffer: 0, flip: 0, shot: 0, safe: 0, stomp: 0, bubble: null};
   safe = [{x: me.x, y: me.y, z: me.z}]; camAngle = Math.PI;
   camera.position.set(me.x, me.y + 8, me.z + 14);
 
   if (id === 'hub') {
-    ORDER.forEach(function (lid, i) {
-      var side = i >= 5, k = i - 5;
-      var x = side ? (k < 3 ? -27 : 27) : (i - 2) * 8.4, z = side ? [-11, -2, 7, -11, -2][k] : -13 + Math.abs(i - 2) * 2.2, open = isOpen(i);
-      var d = makePortal(x, 0, z, THEMES[lid].accent[i % 3], open); d.id = lid; d.open = open; doors.push(d);
-      if (side) d.g.rotation.y = x < 0 ? Math.PI / 2 : -Math.PI / 2;
-      numberSign(i + 1, !open, d.g);
+    livingRoom(scene);
+    BIG.concat(SIDE).forEach(function (lid, i) {
+      var main = i < 3, k = i - 3;
+      var x = main ? (i - 1) * 15 : (k < 4 ? -30 : 30), z = main ? (i === 1 ? -22 : -18) : [-26, -17, -8, 1, -23, -12, -1][k];
+      var d = makePortal(x, 0, z, main ? '#ffc21a' : THEMES[lid].accent[i % 3], true); d.id = lid; d.open = true; doors.push(d);
+      if (main) { d.g.scale.setScalar(1.45); goldSign(d.g, (i + 1) + '. ' + TITLES[lid], 6.2, 8.4); }
+      else { d.g.rotation.y = x < 0 ? Math.PI / 2 : -Math.PI / 2; goldSign(d.g, TITLES[lid], 5.6, 5.6); }
       var who = DOLL_OF[lid];
       if (who && save.saved[lid]) { var n = friends.length, f = makeDoll(who, OUTFITS[1 + n % 3]); f.position.set(7 + (n % 5) * 3.4, 0, 7 + Math.floor(n / 5) * 4); f.rotation.y = -0.3; scene.add(f); friends.push(f); }
     });
@@ -131,6 +135,7 @@ function go(id) {
     });
   }
   addJobs();
+  makeDartPool(); layCoins();
   if (id !== 'hub') addLife(level, scene); else { critters = []; blooms = []; }
   if (level.swim) { var tank = new T.Mesh(new T.PlaneGeometry(level.swim.hx * 2, level.swim.hz * 2), new T.MeshPhongMaterial({color: '#35b6e8', transparent: true, opacity: 0.45, side: T.DoubleSide, depthWrite: false})); tank.rotation.x = -Math.PI / 2; tank.position.set(level.swim.x, level.swim.top, level.swim.z); scene.add(tank); }
   Audio3.music(th.tune); Audio3.ambient(id);
@@ -143,7 +148,7 @@ function placeStar(i, p) {
 }
 
 // ---------- friends' jobs, secret presents and little lives ----------
-var job = null, gift = null, stepAt = 0;
+var job = null, gift = null, stepAt = 0, BIG = ['l1', 'l8', 'l4'], SIDE = ['l2', 'l3', 'l5', 'l6', 'l7', 'l9', 'l10'];
 function topAt(x, z) {
   var y = level.h(x, z);
   level.solids.forEach(function (o) { if (!o.move && over(o, x, z, 0) && o.y > y) y = o.y; });
@@ -159,7 +164,7 @@ function addJobs() {
 function hitGift() {
   gift.shake = 0.3; Audio3.play('bump');
   if (--gift.hp > 0) return;
-  burst(gift.x, gift.y + 1, gift.z, 50); scene.remove(gift.g); gift = null;
+  burst(gift.x, gift.y + 1, gift.z, 50); freeDarts(gift.g); spillCoins(gift.x, gift.y, gift.z, 10); scene.remove(gift.g); gift = null;
   save.gifts[level.id] = true; keep(); Audio3.play('open'); say('gift', true); title('Secret sticker!');
 }
 function doJobs(dt) {
@@ -182,6 +187,7 @@ function doJobs(dt) {
 function liveWorld(dt) {
   var speed = Math.hypot(me.vx, me.vz);
   critters.forEach(function (b) {
+    b.g.visible = Math.hypot(b.g.position.x - me.x, b.g.position.z - me.z) < 55; if (!b.g.visible) return;
     if (Math.hypot(b.g.position.x - me.x, b.g.position.z - me.z) < 5) b.flee = 3;
     b.flee = Math.max(0, b.flee - dt); b.phase += dt;
     var away = b.flee > 0 ? 1 : 0, tx = b.hx + Math.sin(b.phase * 0.7) * 3 + away * (b.hx - me.x) * 1.2, tz = b.hz + Math.cos(b.phase * 0.9) * 3 + away * (b.hz - me.z) * 1.2;
@@ -190,6 +196,7 @@ function liveWorld(dt) {
     b.w[0].rotation.z = Math.sin(b.phase * 18) * 0.9; b.w[1].rotation.z = -b.w[0].rotation.z;
   });
   blooms.forEach(function (f) {
+    f.g.visible = Math.hypot(f.x - me.x, f.z - me.z) < 55;
     if (speed > 1 && Math.abs(f.y - me.y) < 1 && Math.hypot(f.x - me.x, f.z - me.z) < 1.2) { if (f.wob <= 0) Audio3.play('flower'); f.wob = 0.6; }
     if (f.wob > 0) { f.wob -= dt; var k = Math.max(0, f.wob); f.g.scale.set(1 + k * 0.6, 1 + Math.sin(k * 25) * k, 1 + k * 0.6); }
   });
@@ -269,7 +276,7 @@ function input(id, control, value) {
     } else if (value && !was && control === 'a') menuPick(); else if (value && !was && control === 'b') setPause(false);
     return;
   }
-  if (!value || was) return;
+  if (!value || was || me.dead) return;
   if (control === 'a') { if (me.bubble) popBubble(); else me.buffer = 0.18; }
   if (control === 'b') {
     // only stomp when there is floor underneath: over a gap, B just shoots
@@ -280,7 +287,7 @@ function input(id, control, value) {
 function leave(id) { delete pads[id]; }
 function begin() { screen = 'play'; go('hub'); say(starCount() || save.saved.l1 ? 'hub' : 'welcome', true); }
 function setPause(on) { paused = on; row = 0; Audio3.play('tick'); }
-var MENU = ['Keep playing', 'Music', 'Voices', 'Sounds', 'Camera turning', 'Playroom'];
+var MENU = ['Keep playing', 'Music', 'Voices', 'Sounds', 'Camera turning', 'Playroom', 'New game'];
 function menuMove(control, dir) {
   if (control === 'y') row = (row + dir + MENU.length) % MENU.length;
   else if (row >= 1 && row <= 3) { var k = ['music', 'voice', 'sound'][row - 1]; save.vol[k] = Math.max(0, Math.min(3, save.vol[k] + dir)); Audio3.set(k, save.vol[k]); keep(); }
@@ -290,6 +297,7 @@ function menuMove(control, dir) {
 function menuPick() {
   if (row === 0) setPause(false);
   else if (row === 5) { setPause(false); if (level.id !== 'hub') { go('hub'); say('hub', true); } }
+  else if (row === 6) holdNew = 0;
   else if (row < 4) menuMove('x', save.vol[['music', 'voice', 'sound'][row - 1]] === 3 ? -3 : 1);
   else menuMove('x', save.turn === 2 ? -2 : 1);
 }
@@ -407,6 +415,7 @@ function solidGround(x, z, y) {
 
 // Missed a jump: a bubble picks you up and carries you back a little way.
 function caught(from) {
+  if (hurt(2)) return;
   var last = safe[safe.length - 1], to = safe[0];
   for (var i = safe.length - 1; i >= 0; i--) {
     var p = safe[i];
@@ -517,10 +526,7 @@ function shoot() {
   var dir;
   if (aim) { dir = new V3(aim.x - from.x, aim.y - from.y, aim.z - from.z).normalize(); me.face = Math.atan2(dir.x, dir.z); }
   else dir = new V3(Math.sin(me.face), 0, Math.cos(me.face));
-  var g = group(scene);
-  part(g, CYL, '#ff8a3d', 0, 0, 0, 0.13, 0.7, 0.13).rotation.x = Math.PI / 2; ball(g, '#4cc9f0', 0, 0, 0.42, 0.24);
-  g.position.copy(from).addScaledVector(dir, 1); g.lookAt(g.position.clone().add(dir));
-  darts.push({g: g, v: dir.multiplyScalar(36), life: 0.75});
+  fireDart(from, dir);
   Audio3.play('dart');
 }
 
@@ -528,7 +534,7 @@ function hit(f, power) {
   f.hp -= power || 1; f.flash = 0.25;
   if (f.hp > 0) { Audio3.play('bump'); return; }
   f.dead = 0.001; f.g.userData.open.visible = false; f.g.userData.shut.visible = true;
-  burst(f.x, f.y + 1, f.z, 10); Audio3.play('bop');
+  burst(f.x, f.y + 1, f.z, 10); Audio3.play('bop'); spillCoins(f.x, f.y, f.z, 5);
   if (level.id !== 'hub' && foes.every(function (o) { return o.dead; }) && stars.every(function (s) { return s.i !== 4; })) {
     placeStar(4, [level.spawn[0], level.spawn[1] + 1.8, level.spawn[2] - 5]); say('allbop'); Audio3.play('star');
   }
@@ -537,6 +543,8 @@ function hit(f, power) {
 function moveFoes(dt) {
   for (var i = foes.length - 1; i >= 0; i--) {
     var f = foes[i], h = f.home, def = f.def;
+    var away = Math.hypot(me.x - f.x, me.z - f.z) > 70;  // too far to see: rest
+    f.g.visible = !away; if (away && !f.dead) continue;
     if (f.dead) {  // flops over with crosses for eyes, then fades away
       f.dead += dt;
       f.g.rotation.z = Math.min(1.5, f.dead * 5);
@@ -544,11 +552,11 @@ function moveFoes(dt) {
       if (f.dead > 1.2) {
         var left = Math.max(0, 1 - (f.dead - 1.2) / 0.9);
         f.g.traverse(function (m) { if (m.material) { m.material.transparent = true; m.material.opacity = left; } });
-        if (left === 0) { scene.remove(f.g); foes.splice(i, 1); }
+        if (left === 0) { freeDarts(f.g); scene.remove(f.g); foes.splice(i, 1); }
       }
       continue;
     }
-    var dx = me.x - f.x, dz = me.z - f.z, d = Math.hypot(dx, dz), chase = d < 12 && Math.abs(me.y - f.y) < 4 && !me.bubble && me.safe <= 0;
+    var dx = me.x - f.x, dz = me.z - f.z, d = Math.hypot(dx, dz), chase = d < 12 && Math.abs(me.y - f.y) < 4 && !me.bubble && !me.dead && me.safe <= 0;
     f.turn -= dt;
     if (chase) f.a = Math.atan2(dx, dz); else if (f.turn <= 0) { f.turn = 1.5 + Math.random() * 2; f.a += (Math.random() - 0.5) * 3; }
     var sp = def.speed * (chase ? 1 : 0.5), nx = f.x + Math.sin(f.a) * sp * dt, nz = f.z + Math.cos(f.a) * sp * dt;
@@ -563,9 +571,10 @@ function moveFoes(dt) {
     if (u.jaw) u.jaw.rotation.x = -Math.abs(Math.sin(t * 9)) * 0.5;
     if (u.segs) u.segs.forEach(function (s, k) { s.position.x = Math.sin(t * 7 - k) * 0.28; });
     if (u.pop) u.pop.position.y = 0.6 + Math.max(0, Math.sin(t * 2.5 + i)) * 0.9;
-    if (!me.bubble && d < def.r + 0.6 && me.y - f.y < 2.2 && me.y - f.y > -1.5) {
+    if (!me.bubble && !me.dead && d < def.r + 0.6 && me.y - f.y < 2.2 && me.y - f.y > -1.5) {
       if (me.vy < -3 && me.y - f.y > 0.5) { hit(f, 2); me.vy = 12; me.stage = 1; Audio3.play('jump', 2); }  // jumped on its head
       else if (me.safe <= 0) {  // a gentle bump backwards
+        if (hurt(def.speed > 3.5 || f.type === 'jack' ? 2 : 1)) continue;
         me.safe = 2.5; me.vx = dx / d * 8 || 0; me.vz = dz / d * 8 || 0; me.vy = 6; me.ground = null; me.stage = 0; me.stomp = 0;
         Audio3.play('bump'); Audio3.yell('ouch');
       }
@@ -601,20 +610,25 @@ function openCage() {
 
 function update(dt) {
   if (screen === 'title') { t += dt; hero.position.set(0, 0, 9); hero.rotation.y = Math.sin(t * 0.8) * 0.35; hero.userData.arms[0].rotation.z = -0.9 - Math.sin(t * 6) * 0.3; stands.forEach(function (st) { st.doll.visible = false; }); camera.position.set(0, 3.4, 16.2); camera.lookAt(0, 2.2, 9); shadow.position.set(0, 0.06, 9); shadow.scale.setScalar(0.9); return; }
+  watchNewGame(dt);
   if (paused) return;
   t += dt;
   var s = stick(), u = hero.userData, i;
+  if (me.dead) { flopping(dt); moveFoes(dt); liveWorld(dt); return; }
   movePlatforms(dt);
   me.shot -= dt; me.safe = Math.max(0, me.safe - dt);
   walkAbout(dt, s);
   if (s.fire && me.shot <= 0 && !me.bubble && !me.stomp) shoot();
   moveFoes(dt);
-  doJobs(dt); liveWorld(dt);
+  doJobs(dt); liveWorld(dt); liveBigWorld(dt); moveCoins(dt); rescueHearts(dt);
   if (boss) moveBoss(dt);
 
   // the doll
   var speed = Math.hypot(me.vx, me.vz), run = me.ground && speed > 1.5 ? Math.sin(t * 13) : 0;
-  hero.position.set(me.x, me.y + Math.abs(run) * 0.12, me.z); hero.rotation.y = me.face;
+  if (me.dead) return;  // she has just flopped
+  var party = t - partyAt < 2.2 && me.ground && speed < 2;
+  if (party) { me.face += dt * 9; run = Math.sin(t * 16); if (Math.random() < dt * 5) burst(me.x, me.y + 5, me.z, 6); }
+  hero.position.set(me.x, me.y + Math.abs(run) * (party ? 0.7 : 0.12), me.z); hero.rotation.set(0, me.face, 0);
   hero.visible = me.safe <= 0 || !!me.bubble || Math.floor(t * 8) % 3 > 0;
   if (me.flip) { me.flip += dt * 9; if (me.flip >= 6.283) me.flip = 0; }
   u.body.rotation.x = me.flip; u.body.position.set(0, me.flip ? 1.6 - Math.cos(me.flip) * 1.6 : 0, me.flip ? -Math.sin(me.flip) * 1.6 : 0);
@@ -631,20 +645,7 @@ function update(dt) {
     var st = stars[i]; st.g.rotation.y += dt * 2.2; st.g.position.y = st.y + Math.sin(t * 2.5 + st.i) * 0.25;
     if (!me.bubble && Math.hypot(st.x - me.x, st.z - me.z) < 2 && st.y - me.y > -1.6 && st.y - me.y < 3.6) collectStar(st);
   }
-  for (i = darts.length - 1; i >= 0; i--) {
-    var dart = darts[i], gone = false;
-    dart.life -= dt;
-    for (var sub = 0; sub < 3 && !gone; sub++) {
-      dart.g.position.addScaledVector(dart.v, dt / 3);
-      var p = dart.g.position;
-      targets().some(function (o) {
-        if (Math.hypot(o.x - p.x, o.y - p.y, o.z - p.z) > o.r) return false;
-        if (o.f) hit(o.f); else if (o.boss) hurtBoss(); else if (o.gift) hitGift(); else openCage();
-        return gone = true;
-      });
-    }
-    if (gone || dart.life <= 0) { scene.remove(dart.g); darts.splice(i, 1); }
-  }
+  moveDarts(dt);
   for (i = bits.length - 1; i >= 0; i--) {
     var b = bits[i]; b.life -= dt; b.vy -= 18 * dt;
     b.g.position.x += b.vx * dt; b.g.position.y += b.vy * dt; b.g.position.z += b.vz * dt; b.g.rotation.x += dt * 7; b.g.rotation.z += dt * 5;
@@ -743,14 +744,17 @@ function drawHud() {
   if (level.id !== 'hub') {
     // who you are saving, big stars, the friend's job, and one line saying what to do
     var who = level.doll, saved = save.saved[level.id];
+    drawHearts();
+    c.save(); c.translate(486, 0);
     card(18, 14, 118, 118, saved ? '#ffe135' : '#ffffffee', 28); face(who, 77, 76, 46);
     if (!saved) text('🔒', 118, 112, 34);
     card(150, 14, 390, 74, '#ffffffdd', 26);
     for (var i = 0; i < 5; i++) text('★', 192 + i * 76, 53, 64, save.stars[level.id][i] ? '#ffd521' : '#c5c8de');
     if (job) { card(150, 96, 230, 50, '#ffffffdd', 18); text(job.done ? '✅ Job done' : ITEM_ICON[job.def.item] + ' ' + job.got + ' / 3', 265, 122, 30, '#fff'); }
     if (save.gifts[level.id]) { card(390, 96, 60, 50, '#ffffffdd', 18); text('🎁', 420, 122, 30); }
+    c.restore();
     var todo = level.boss ? (save.saved.l5 ? 'You beat the claw!' : 'Shoot the green button!') : saved ? 'Saved! Find stars or go in the gold door' : 'Climb to the cage and save ' + DOLL_NAMES[who];
-    c.font = '900 30px sans-serif'; var tw = c.measureText(todo).width + 44; card(W / 2 - tw / 2 + 170, 160, tw, 48, '#1b1f5acc', 22); text(todo, W / 2 + 170, 185, 30);
+    c.font = '900 30px sans-serif'; var tw = c.measureText(todo).width + 44; card(W / 2 - tw / 2, 164, tw, 48, '#1b1f5acc', 22); text(todo, W / 2, 189, 30);
   } else { card(18, 14, 320, 90, '#ffffffdd', 28); text('★ ' + starCount() + ' / 50', 178, 60, 54, '#ffd521'); }
   var g = goal();
   if (g && Math.hypot(g.x - me.x, g.z - me.z) > 9) {
@@ -769,7 +773,7 @@ function drawMenu() {
   c.fillStyle = '#1b1f5ad8'; c.fillRect(0, 0, W, H);
   text('Paused', 420, 80, 62);
   MENU.forEach(function (m, i) {
-    var y = 140 + i * 74, on = row === i;
+    var y = 130 + i * 70, on = row === i;
     card(160, y, 520, 62, on ? '#ffe135' : '#ffffff22', 26);
     var label = m;
     if (i >= 1 && i <= 3) { var v = save.vol[['music', 'voice', 'sound'][i - 1]]; label += '   ' + (v ? '●●●'.slice(0, v) + '○○○'.slice(v) : 'off'); }
@@ -786,8 +790,8 @@ function drawMenu() {
       [foes.every(function (f) { return f.dead; }) ? '✅' : '🎯', 'Bop all the toys'],
       [save.jobs[level.id] ? '✅' : '🤝', 'Help the friend'], [save.gifts[level.id] ? '✅' : '🎁', 'Find the present']];
   list.forEach(function (row, i) { c.font = '46px sans-serif'; c.fillText(row[0], 770, 250 + i * 68); c.font = '900 28px sans-serif'; c.fillText(row[1], 844, 250 + i * 68); });
-  text('Stick: choose    A: pick    Start: play', W / 2, 620, 26);
-  text('Grown-ups: hold Back to leave', W / 2, 664, 22);
+  text('Stick: choose    A: pick    Start: play', W / 2, 640, 24);
+  text(holdNew >= 0 ? 'Keep holding A to erase everything… ' + Math.ceil(3 - holdNew) : row === 6 ? 'Grown-ups: HOLD A for 3 seconds to erase all progress' : 'Grown-ups: hold Back to leave', W / 2, 682, holdNew >= 0 ? 32 : 22);
 }
 
 document.addEventListener('keydown', function (e) { if (!e.repeat) keys(e, 1); });
