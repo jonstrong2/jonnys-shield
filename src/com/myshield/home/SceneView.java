@@ -12,6 +12,7 @@ class SceneView extends View implements Art.Painter {
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint filtered = new Paint(Paint.FILTER_BITMAP_FLAG);
     private final Map<Integer, Shader> glows = new HashMap<Integer, Shader>();
+    private final Map<Integer, Bitmap> beams = new HashMap<Integer, Bitmap>();
     private final Path path = new Path();
     private final RectF rect = new RectF();
     private Art art;
@@ -58,10 +59,10 @@ class SceneView extends View implements Art.Painter {
         if (running && last != 0) time += Math.min(100, now - last) / 1000f * speed;
         last = now;
         if (kept == null) {
-            // half size is plenty for soft skies and saves memory; extra edge room lets it drift
-            kept = Bitmap.createBitmap((Art.W + 100) * 3 / 4, (Art.H + 80) * 3 / 4, Bitmap.Config.ARGB_8888);
+            // one and a half times the stage keeps stars and windows crisp (about 6 MB); edge room lets it drift
+            kept = Bitmap.createBitmap((Art.W + 100) * 3 / 2, (Art.H + 80) * 3 / 2, Bitmap.Config.ARGB_8888);
             target = new Canvas(kept);
-            target.scale(0.75f, 0.75f);
+            target.scale(1.5f, 1.5f);
             target.translate(50, 40);
             art.still(this);
         }
@@ -100,6 +101,24 @@ class SceneView extends View implements Art.Painter {
         target.drawCircle(0, 0, 1, paint);
         target.restore();
         paint.setShader(null);
+    }
+
+    // a soft upright streak: one small picture per color, stretched to fit, which is cheap to draw
+    public void beam(float x, float top, float bottom, float width, int color) {
+        if (bottom - top < 1) return;
+        Bitmap streak = beams.get(color & 0xFFFFFF);
+        if (streak == null) {
+            int[] px = new int[16 * 64];
+            for (int i = 0; i < px.length; i++) {
+                px[i] = (Math.round(255 * Art.streak((i % 16 + 0.5f) / 16, (i / 16 + 0.5f) / 64)) << 24) | (color & 0xFFFFFF);
+            }
+            streak = Bitmap.createBitmap(px, 16, 64, Bitmap.Config.ARGB_8888);
+            beams.put(color & 0xFFFFFF, streak);
+        }
+        filtered.setAlpha(color >>> 24);
+        rect.set(x - width / 2, top, x + width / 2, bottom);
+        target.drawBitmap(streak, null, rect, filtered);
+        filtered.setAlpha(255);
     }
 
     public void circle(float x, float y, float r, int color) {
