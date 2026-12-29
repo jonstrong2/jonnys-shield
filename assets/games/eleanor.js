@@ -10,7 +10,7 @@ var pads = {}, scene, level, hero, shadow, t = 0, screen = 'title', paused = fal
 var foes = [], darts = [], bits = [], stars = [], doors = [], stands = [], friends = [], cage = null, portal = null, boss = null;
 var me, safe = [], camAngle = Math.PI, banner = null, subtitle = null, fps = 60, frames = 0, fpsAt = 0, wonAt = 0;
 var LINES = {
-  welcome: 'The Claw Machine took your friends! Walk into a golden door.', locked: 'Save the doll before it first.', upstairs: 'You need 11 stars to go upstairs!', upstairsopen: 'The upstairs door is open!', closet: 'Choose your clothes! Collect stars for more outfits.', flush: 'Flushhh!', allbop: 'All the toys! A bonus star appeared!',
+  welcome: 'The Claw Machine took your friends! Walk into a golden door.', locked: 'Save a doll to open this door!', upstairs: 'You need 11 stars to go upstairs!', upstairsopen: 'The upstairs door is open!', closet: 'Choose your clothes! Collect stars for more outfits.', flush: 'Flushhh!', allbop: 'All the toys! A bonus star appeared!',
   cage: 'There is the cage! Shoot the lock!', saved: 'You saved your friend!', door: 'A new door is open!', outfit: 'New outfit unlocked! Find it in the closet.',
   claw1: 'Grabby grabby! You can’t catch me!', claw2: 'Hey! My button!', claw3: 'Oh no. My batteries.', win: 'You did it! Every doll is free!',
   jumpTip: 'Press A to jump. Jump again right when you land to go higher!', shootTip: 'Press B to shoot darts.',
@@ -124,7 +124,7 @@ function go(id) {
   if (id !== 'hub' && !level.noLife) addLife(level, scene); else { critters = []; blooms = []; }
   if (level.swim) { var tank = new T.Mesh(new T.PlaneGeometry(level.swim.hx * 2, level.swim.hz * 2), new T.MeshPhongMaterial({color: '#35b6e8', transparent: true, opacity: 0.45, side: T.DoubleSide, depthWrite: false})); tank.rotation.x = -Math.PI / 2; tank.position.set(level.swim.x, level.swim.top, level.swim.z); scene.add(tank); }
   Audio3.music(th.tune); Audio3.ambient(id);
-  title(TITLES[id]);
+  title(TITLES[id]); since = t;
 }
 
 function placeStar(i, p) {
@@ -133,7 +133,7 @@ function placeStar(i, p) {
 }
 
 // ---------- friends' jobs, secret presents and little lives ----------
-var job = null, gift = null, stepAt = 0, BIG = ['l1', 'l8', 'l4', 'l2', 'l3', 'l10'], SIDE = ['l5', 'l6', 'l7', 'l9'];
+var since = 0, job = null, gift = null, stepAt = 0, BIG = ['l1', 'l8', 'l4', 'l2', 'l3', 'l10'], SIDE = ['l5', 'l6', 'l7', 'l9'];
 function topAt(x, z) {
   var y = level.h(x, z);
   level.solids.forEach(function (o) { if (!o.move && over(o, x, z, 0) && o.y > y) y = o.y; });
@@ -738,7 +738,7 @@ function drawHud() {
     // who you are saving, big stars, the friend's job, and one line saying what to do
     var who = level.doll, saved = save.saved[level.id];
     drawHearts();
-    c.save(); c.translate(486, 0);
+    c.save(); c.translate(W / 2, 0); c.scale(0.62, 0.62); c.translate(-W / 2 + 120, 0);
     card(18, 14, 118, 118, saved ? '#ffe135' : '#ffffffee', 28); face(who, 77, 76, 46);
     if (!saved) text('🔒', 118, 112, 34);
     card(150, 14, 390, 74, '#ffffffdd', 26);
@@ -747,17 +747,18 @@ function drawHud() {
     if (save.gifts[level.id]) { card(390, 96, 60, 50, '#ffffffdd', 18); text('🎁', 420, 122, 30); }
     c.restore();
     var todo = level.boss ? (save.saved.l5 ? 'You beat the claw!' : 'Shoot the green button!') : saved ? 'Saved! Find stars or go in the gold door' : 'Climb to the cage and save ' + DOLL_NAMES[who];
-    c.font = '900 30px sans-serif'; var tw = c.measureText(todo).width + 44; card(W / 2 - tw / 2, 164, tw, 48, '#1b1f5acc', 22); text(todo, W / 2, 189, 30);
-  } else { card(18, 14, 320, 90, '#ffffffdd', 28); text('★ ' + starCount() + ' / 50', 178, 60, 54, '#ffd521'); if (!upstairsOpen()) { card(18, 112, 320, 46, '#1b1f5acc', 18); text(UPSTAIRS - starCount() + ' more to go upstairs', 178, 136, 24); } }
+    // what to do shows for a few seconds, then gets out of the way
+    if (t - since < 7) { c.font = '900 22px sans-serif'; var tw = c.measureText(todo).width + 36; card(W / 2 - tw / 2, 96, tw, 36, '#1b1f5acc', 16); text(todo, W / 2, 115, 22); }
+  } else { c.save(); c.scale(0.62, 0.62); card(18, 14, 320, 90, '#ffffffdd', 28); text('★ ' + starCount() + ' / 50', 178, 60, 54, '#ffd521'); if (!upstairsOpen()) { card(18, 112, 320, 46, '#1b1f5acc', 18); text(UPSTAIRS - starCount() + ' more to go upstairs', 178, 136, 24); } c.restore(); }
   var g = goal();
   if (g && Math.hypot(g.x - me.x, g.z - me.z) > 9) {
     var a = Math.atan2(g.x - me.x, g.z - me.z) - camAngle;
-    c.save(); c.translate(W - 66, 62); c.rotate(Math.atan2(-Math.cos(a), -Math.sin(a)));
+    c.save(); c.translate(W - 46, 42); c.scale(0.62, 0.62); c.rotate(Math.atan2(-Math.cos(a), -Math.sin(a)));
     c.beginPath(); c.moveTo(34, 0); c.lineTo(-16, -24); c.lineTo(-5, 0); c.lineTo(-16, 24); c.closePath();
     c.lineWidth = 7; c.strokeStyle = '#2b2a6b'; c.stroke(); c.fillStyle = '#ffe135'; c.fill(); c.restore();
   }
-  if (banner && t - banner.at < 2.8) text('✨ ' + banner.text + ' ✨', W / 2, 260, 34 + 34 * Math.min(1, (t - banner.at) * 4), '#ffe135');
-  if (subtitle && t - subtitle.at < 4.5) { c.font = '900 30px sans-serif'; var w = c.measureText(subtitle.text).width + 50; card(W / 2 - w / 2, H - 74, w, 52, '#1b1f5ab8', 24); text(subtitle.text, W / 2, H - 47, 30); }
+  if (banner && t - banner.at < 2.8) text('✨ ' + banner.text + ' ✨', W / 2, 200, 22 + 20 * Math.min(1, (t - banner.at) * 4), '#ffe135');
+  if (subtitle && t - subtitle.at < 4.5) { c.font = '900 22px sans-serif'; var w = c.measureText(subtitle.text).width + 36; card(W / 2 - w / 2, H - 54, w, 38, '#1b1f5ab8', 18); text(subtitle.text, W / 2, H - 34, 22); }
   if (paused) drawMenu();
   text(fps + ' fps', W - 8, H - 10, 13, '#fff', 'right');
 }

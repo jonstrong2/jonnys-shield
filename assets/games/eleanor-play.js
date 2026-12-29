@@ -43,25 +43,23 @@ function heartShape(size, color) {
   var g = new T.ExtrudeGeometry(s, {depth: 0.3, bevelEnabled: false}); g.translate(0, 0, -0.15); g.scale(size, size, size);
   return new T.Mesh(g, new T.MeshBasicMaterial({color: color}));
 }
-// when she is running low, hearts turn up all round and float to her
+// when she is running low, a few hearts turn up nearby: she has to go and get them
 function rescueHearts(dt) {
   healWait -= dt;
-  if (health < 6 && health > 0 && !healers.length && healWait <= 0 && level.id !== 'hub') {
-    healWait = 12;
-    for (var i = 0; i < 5; i++) {
-      var a = i * 1.257 + t, m = heartShape(0.7, '#ff3f6c');
-      m.position.set(me.x + Math.sin(a) * 6, me.y + 2, me.z + Math.cos(a) * 6); scene.add(m); healers.push({g: m, age: 0, i: i});
+  if (health < 6 && health > 0 && !healers.length && healWait <= 0 && level.id !== 'hub' && !me.bubble) {
+    for (var i = 0; i < 16 && healers.length < 3; i++) {
+      var a = t + i * 2.4, far = 9 + (i % 4) * 2, x = me.x + Math.sin(a) * far, z = me.z + Math.cos(a) * far, y = floorAt(x, z, me.y + 1.5), b = level.bounds;
+      if (x < b.x0 || x > b.x1 || z < b.z0 || z > b.z1 || y < -900 || Math.abs(y - me.y) > 2 || (level.water !== undefined && y < level.water)) continue;
+      var m = heartShape(0.65, '#ff3f6c'); m.position.set(x, y + 1.4, z); scene.add(m); healers.push({g: m, age: 0, y: y + 1.4});
     }
-    Audio3.play('open'); Audio3.say('hearts'); title('Hearts!');
+    if (healers.length) { healWait = 30; Audio3.play('open'); Audio3.say('hearts'); }
   }
   for (var n = healers.length - 1; n >= 0; n--) {
-    var h = healers[n], p = h.g.position; h.age += dt; h.g.rotation.y = camAngle + Math.sin(t * 5 + n) * 0.5;
-    var pull = Math.max(0, h.age - 0.7 - h.i * 0.25) * 2.2;
-    p.x += (me.x - p.x) * Math.min(1, pull * dt); p.z += (me.z - p.z) * Math.min(1, pull * dt); p.y += (me.y + 1.6 + Math.sin(t * 5 + n) * 0.4 - p.y) * Math.min(1, 4 * dt);
-    if (h.age > 0.5 && Math.hypot(p.x - me.x, p.z - me.z) < 1.6 && !me.bubble) {
-      health = Math.min(MAX_HALF, health + 2); Audio3.play('flower'); Audio3.play('star'); burst(p.x, p.y, p.z, 8);
-      scene.remove(h.g); h.g.geometry.dispose(); h.g.material.dispose(); healers.splice(n, 1);
-    }
+    var h = healers[n], p = h.g.position; h.age += dt;
+    h.g.rotation.y = camAngle + Math.sin(t * 4 + n) * 0.5; p.y = h.y + Math.sin(t * 4 + n) * 0.25;
+    var got = !me.bubble && !me.dead && Math.hypot(p.x - me.x, p.z - me.z) < 1.6 && Math.abs(p.y - me.y - 1.4) < 2.5;
+    if (got) { health = Math.min(MAX_HALF, health + 2); Audio3.play('flower'); Audio3.play('star'); burst(p.x, p.y, p.z, 8); }
+    if (got || h.age > 40) { scene.remove(h.g); h.g.geometry.dispose(); h.g.material.dispose(); healers.splice(n, 1); }
   }
 }
 
@@ -94,7 +92,7 @@ function gotCoin(x, y, z) {
   coins.chime = t - coins.lastAt < 1.2 ? Math.min(12, coins.chime + 1) : 0; coins.lastAt = t;
   Audio3.play('coin', coins.chime);
   if (coinsGot % 50 === 0) {
-    health = MAX_HALF; partyAt = t; Audio3.play('open'); Audio3.say('party', true); title(coinsGot + ' coins! Dance party!');
+    health = Math.min(MAX_HALF, health + 4); partyAt = t; Audio3.play('open'); Audio3.say('party', true); title(coinsGot + ' coins! Dance party!');
     burst(x, y + 3, z, 80);
   }
 }
@@ -191,6 +189,7 @@ function freeDarts(host) { pool.forEach(function (d) { if (d.host === host) { sc
 // ---------- hearts and coins on screen ----------
 function heartPath(x, y, s) { c.beginPath(); c.moveTo(x, y + s); c.bezierCurveTo(x - s * 1.6, y - s * 0.1, x - s * 0.9, y - s * 1.2, x, y - s * 0.4); c.bezierCurveTo(x + s * 0.9, y - s * 1.2, x + s * 1.6, y - s * 0.1, x, y + s); c.closePath(); }
 function drawHearts() {
+  c.save(); c.scale(0.62, 0.62);
   card(18, 14, 452, 62, '#ffffffdd', 24);
   for (var i = 0; i < 10; i++) {
     var x = 50 + i * 43, full = health - i * 2, beat = health < 6 && full > 0 ? 1 + Math.sin(t * 10) * 0.12 : 1;
@@ -201,6 +200,7 @@ function drawHearts() {
   card(18, 84, 150, 50, '#ffffffdd', 18);
   c.beginPath(); c.arc(46, 109, 16, 0, 7); c.fillStyle = '#ffcf1a'; c.fill(); c.lineWidth = 4; c.strokeStyle = '#8a5a00'; c.stroke();
   text(String(coinsGot), 110, 111, 32);
+  c.restore();
 }
 
 // ---------- starting over ----------

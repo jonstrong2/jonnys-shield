@@ -85,14 +85,17 @@ function buildHouse(scene) {
   var sign = group(scene, -40, 0, -2); goldSign(sign, 'Choose your clothes!', 8, 7);
 }
 
+function dollsSaved() { return Object.keys(save.saved).filter(function (k) { return save.saved[k]; }).length; }
+function doorOpen(i) { return i < 3 || dollsSaved() >= i - 2; }
+
 // the doors to the worlds, and the outfits by the closet
 function fillHouse(scene) {
   DOWN.concat(UP).forEach(function (lid, i) {
     var up = i >= DOWN.length;
     var x = up ? -30 + (i - DOWN.length) * 20 : [-32, -21, -9, 10, 22.5, 37][i], y = up ? 10 : 0;
-    var p = makePortal(x, y, -10.8, '#ffc21a', true); p.id = lid; p.open = true; doors.push(p);
+    var open = doorOpen(i), p = makePortal(x, y, -10.8, open ? '#ffc21a' : '#8b8fa8', open); p.id = lid; p.open = open; doors.push(p);
     p.g.scale.setScalar(1.05);
-    goldSign(p.g, (i + 1) + '. ' + TITLES[lid], 6.4, 9.6);
+    goldSign(p.g, (open ? '' : '🔒 ') + (i + 1) + '. ' + TITLES[lid], 6.4, 9.6);
     var who = DOLL_OF[lid];
     if (who && save.saved[lid]) { var n = friends.length, f = makeDoll(who, OUTFITS[1 + n % 3]); f.position.set(5 + (n % 9) * 4.2, 0, 5); f.scale.setScalar(0.9); scene.add(f); friends.push(f); }
   });

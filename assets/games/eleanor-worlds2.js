@@ -11,14 +11,15 @@ function inR(x, z, cx, cz, hx, hz) { return Math.abs(x - cx) <= hx && Math.abs(z
 // ---- 4. Bathtub Bay ----
 function h2(x, z) {
   var y = 0;
-  // the tub: a high rim round a basin
-  var u = Math.max(Math.abs(x + 34) / 36, Math.abs(z - 0) / 30); if (u < 1.18 && u > 0.9) y = 7 * smooth01((1.18 - u) / 0.1) * smooth01((u - 0.9) / 0.08);
-  // towel ramp up to the rim, and down into the sea
-  if (inR(x, z, -34, 44, 6, 9)) y = Math.max(y, 7 * smooth01((53 - z) / 17));
+  // towel ramps up and over the tub's front wall: in from the floor, out from the water
+  if (Math.abs(x + 34) <= 6) {
+    if (z >= 30 && z <= 34) y = 7;
+    else if (z > 34 && z < 52) y = 7 * smooth01((51.5 - z) / 17.5);
+    else if (z > 12 && z < 30) y = 7 * smooth01((z - 12.5) / 17.5);
+  }
   if (inR(x, z, 36, -58, 34, 16)) y = 11;                       // sink counter
   if (inR(x, z, 62, -30, 6, 14)) y = Math.max(y, 11 * smooth01((-16 - z) / 24));
   y = Math.max(y, mound(x, z, 56, 46, 26, 5, 9));               // bubble mountain
-  if (inR(x, z, -34, 19.5, 6, 8.5)) y = Math.max(y, 7 * smooth01((z - 11) / 17));  // a ramp out of the tub
   return y;
 }
 LEVELS.l2 = function () {
@@ -27,13 +28,14 @@ LEVELS.l2 = function () {
   L.floor = function (c, x, y, z) {
     c.set((Math.floor(x / 8) + Math.floor(z / 8)) % 2 ? '#dff6fb' : '#7fd3e6');
     if (y > 0.3 && x < 14 && z > -40) c.set('#f4f9ff');
-    if (inR(x, z, -34, 44, 6, 9) && y > 0.2) c.set(Math.floor(z / 2) % 2 ? '#ff8fc7' : '#ffffff');
+    if (Math.abs(x + 34) <= 6 && z > 12 && z < 52 && y > 0.2) c.set(Math.floor(z / 2) % 2 ? '#ff8fc7' : '#ffffff');
     if (inR(x, z, 36, -58, 34, 16)) c.set((Math.floor(x / 5) + Math.floor(z / 5)) % 2 ? '#c9a0ff' : '#b48be8');
     if (y > 0.4 && Math.hypot(x - 56, z - 46) < 26) c.set('#ffffff');
     if (inR(x, z, 8, 8, 9, 14)) c.set(Math.floor((x + z) / 3) % 2 ? '#ffd23f' : '#ffb03a');  // bath mat
   };
   L.bounds = {x0: -90, x1: 90, z0: -90, z1: 90}; L.walls = true; L.noLife = true;
-  L.swim = {x: -34, z: 0, hx: 36, hz: 33, top: 5.8};
+  L.swim = {x: -34, z: 0, hx: 35, hz: 30.5, top: 5.8};
+  [[-34, 32, 76, 3], [-34, -32, 76, 3], [-70.5, 0, 3, 61], [2.5, 0, 3, 61]].forEach(function (w) { var side = L.box(w[0], 7, w[1], w[2], w[3]); side.h = 7.2; side.skin = true; side.tub = true; });
   L.slide(20, -42, 11, 20, -14, 0, 7);
   [[-40, -16], [-20, 4], [-46, -2], [-30, -2]].forEach(function (p) { L.step(p[0], 6.3, p[1], 7, 5, '#ffffff', {skin: true}); });
   L.ride('bubble', [[-56, 6, 22], [-14, 6, 20], [-12, 6, -22], [-54, 6, -22]], 6, 6, 6);
@@ -48,7 +50,7 @@ LEVELS.l2 = function () {
     room(d, '#8fd6c9', '#ffffff');
     for (i = -90; i <= 90; i += 12) addBox(d, '#b6e8df', i, 20, -97.3, 0.5, 40, 0.3);
     // the tub's white sides, gold feet and taps
-    [[-34, 34.5, 74, 2], [-34, -34.5, 74, 2], [-71.5, 0, 2, 70], [3.5, 0, 2, 70]].forEach(function (w, n) { if (n) addBox(d, '#ffffff', w[0], 3.4, w[1], w[2], 6.8, w[3]); else { addBox(d, '#ffffff', -56, 3.4, w[1], 30, 6.8, 2); addBox(d, '#ffffff', -12, 3.4, w[1], 30, 6.8, 2); } addBox(d, '#ffd23f', w[0], 7.3, w[1], w[2] + 0.8, 0.7, w[3] + 0.8); });
+    L.solids.forEach(function (w) { if (w.tub) { addBox(d, '#ffffff', w.x, 3.4, w.z, w.w, 6.8, w.d); addBox(d, '#ffd23f', w.x, 6.75, w.z, w.w + 0.4, 0.4, w.d + 0.4); } });
     [[-72, 35], [4, 35], [-72, -35], [4, -35]].forEach(function (p) { addBall(d, '#ffc21a', p[0], 1.4, p[1], 2.6, 2.4, 2.6); });
     addCyl(d, '#ffc21a', -66, 11, -20, 1.2, 9); addBox(d, '#ffc21a', -61, 15, -20, 11, 1.6, 2); addCyl(d, '#9fe4ff', -56, 9.5, -20, 0.8, 10);
     // rubber ducks, soap boats, bubbles
