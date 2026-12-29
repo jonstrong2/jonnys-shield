@@ -217,3 +217,11 @@ function watchNewGame(dt) {
   holdNew += dt;
   if (holdNew >= 3) newGame();
 }
+
+// things that do something silly when you walk up to them
+function liveFun() {
+  (level.fun || []).forEach(function (o) {
+    if (o.done === scene || Math.hypot(o.x - me.x, o.z - me.z) > 5) return;
+    o.done = scene; Audio3.play('splash'); Audio3.play('boing'); say(o.say, true); title(o.title); spillCoins(o.x, me.y, o.z, o.coins);
+  });
+}

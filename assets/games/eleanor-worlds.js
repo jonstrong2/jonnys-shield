@@ -314,8 +314,9 @@ function worldGround(scene, L) {
       if (y < 0.3) { c.offsetHSL(0, 0, (Math.floor((x + 200) / 4) % 2) * 0.05 - 0.02); var rug = Math.hypot(x, z - 20); if (rug < 30) c.set(Math.floor(rug / 5) % 2 ? '#7ec8e3' : '#ffe08a'); }
       else c.set((Math.floor(x / 7) + Math.floor(z / 7)) % 2 ? '#ff9ec4' : '#a9a0ff');
     }
+    var glow = L.floor ? L.floor(c, x, y, z) || 0 : 0;
     if (L.water !== undefined && y < -0.6) c.copy(sand);
-    if (steep > 0.95 && L.id !== 'l4') c.copy(side);
+    if (steep > 0.95 && L.id !== 'l4' && !L.floor) c.copy(side);
     if (L.ice && L.ice.some(function (o) { return Math.hypot(x - o.x, z - o.z) < o.r; })) c.set((Math.floor(x / 6) + Math.floor(z / 6)) % 2 ? '#a8dcff' : '#bfe8ff');
     var far = nearPaths(x, z, L.paths);
     if (far < 3.2 && y > -0.7) c.lerp(path, smooth01((3.2 - far) / 1.4));
@@ -324,6 +325,7 @@ function worldGround(scene, L) {
     for (var t = 3; t < 45; t += 3) { var hh = L.h(x + sun.x * t, z + sun.z * t); if (hh !== VOID && hh > y + sun.y * t) { lit = 0.68; break; } }
     n.set(dx - dx2, 2 * L.cs, dz - dz2).normalize();
     c.multiplyScalar((0.56 + 0.52 * Math.max(0, n.dot(sun))) * lit * (0.95 + noise2(x * 0.9, z * 0.9) * 0.1));
+    if (glow) { c.r += glow * 0.9; c.g += glow * 0.38; c.b += glow * 0.04; }
     var k = (j * W + i) * 3;
     pos[k] = x; pos[k + 1] = y; pos[k + 2] = z; col[k] = c.r; col[k + 1] = c.g; col[k + 2] = c.b;
   }
@@ -381,6 +383,7 @@ function buildBigWorld(scene, L) {
   L.solids.forEach(function (s, i) { if (!s.skin && !s.move) platformShape(l, s, th, s.x, s.y, s.z, i); });
   l.into(scene);
   backdrop(scene, L);
+  if (L.extra) L.extra(scene);
   flakes = null;
   if (L.snowing) {
     var dome = new T.Mesh(new T.SphereGeometry(150, 32, 16, 0, 6.283, 0, 1.6), new T.MeshBasicMaterial({color: '#cfefff', transparent: true, opacity: 0.07, side: T.BackSide, depthWrite: false, fog: false})); scene.add(dome);
@@ -398,27 +401,6 @@ function liveBigWorld(dt) {
   flakes.position.set(me.x, me.y - 2, me.z);
 }
 
-// ---------- the dollhouse living room ----------
-var oldHub = LEVELS.hub;
-LEVELS.hub = function () {
-  var L = oldHub();
-  L.room = true;
-  return L;
-};
-function livingRoom(scene) {
-  var d = new Lump(), i;
-  // walls, windows and the things that make it a home
-  [[-47, -8, 1, 74], [47, -8, 1, 74], [0, -45, 94, 1]].forEach(function (w) { d.add(BOX, '#ffd9e8', w[0], 9, w[1], w[2], 20, w[3]); d.add(BOX, '#c9874f', w[0] * 0.99, 1.2, w[1] * 0.99, w[2] > 2 ? w[2] : 0.6, 2.4, w[3] > 2 ? w[3] : 0.6); });
-  for (i = -40; i <= 40; i += 6) d.add(BOX, '#ffc2da', i, 9, -44.3, 1.4, 20, 0.2);
-  [-26, 26].forEach(function (x) { d.add(BOX, '#ffffff', x, 11, -44, 12, 9, 0.4); d.add(BOX, '#8fd8ff', x, 11, -43.7, 11, 8, 0.3); d.add(BOX, '#ffffff', x, 11, -43.4, 0.4, 8, 0.2); d.add(BOX, '#ffffff', x, 11, -43.4, 11, 0.4, 0.2); [-7, 7].forEach(function (s) { d.add(BOX, '#ff6fb5', x + s, 11, -43.2, 2.6, 11, 0.8); }); });
-  d.add(CYL, '#7ee0c3', 0, 0.04, -4, 14, 0.06, 10); d.add(CYL, '#fff0b8', 0, 0.07, -4, 9, 0.06, 6.4); d.add(CYL, '#ff8fc7', 0, 0.1, -4, 4, 0.06, 3);
-  // sofa, lamps and plants along the sides
-  d.add(BOX, '#9b5de5', -40, 1.4, 16, 6, 2.8, 14); d.add(BOX, '#8a4cd4', -43, 3.6, 16, 2, 5, 14); [9, 23].forEach(function (z) { d.add(BOX, '#8a4cd4', -40, 3, z, 6, 2.4, 2); });
-  [12, 18].forEach(function (z) { d.add(LOW, '#ffca3a', -39.5, 3.4, z, 1.4, 1.1, 1.8); });
-  [[42, 18], [-42, -38], [42, -38]].forEach(function (p) { d.add(CYL, '#c96b3a', p[0], 1.2, p[1], 1.4, 2.4, 1.4); for (var k = 0; k < 6; k++) d.add(LOW, k % 2 ? '#3fae5a' : '#57c94a', p[0] + Math.cos(k) * 1, 3.6 + (k % 3), p[1] + Math.sin(k) * 1, 1.1, 1.6, 1.1); });
-  d.add(CYL, '#ffffff', 40, 4, 4, 0.3, 8, 0.3); d.add(CONE, '#ffd23f', 40, 8.6, 4, 2.6, 3, 2.6);
-  scene.add(d.mesh());
-}
 // a golden arch with the world's name over it
 function goldSign(parent, text, y, wide) {
   var cv = document.createElement('canvas'); cv.width = 512; cv.height = 112;

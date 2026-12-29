@@ -46,6 +46,13 @@ public class ArcadeActivity extends Activity {
         kid = game.equals("elsie") || game.equals("eleanor");
         if (kid) {
             voice = new Voice(this);
+            voice.quit = new Runnable() {
+                public void run() {
+                    runOnUiThread(new Runnable() {
+                        public void run() { finish(); }
+                    });
+                }
+            };
             web.addJavascriptInterface(voice, "TV");
         }
 

@@ -10,14 +10,14 @@ var pads = {}, scene, level, hero, shadow, t = 0, screen = 'title', paused = fal
 var foes = [], darts = [], bits = [], stars = [], doors = [], stands = [], friends = [], cage = null, portal = null, boss = null;
 var me, safe = [], camAngle = Math.PI, banner = null, subtitle = null, fps = 60, frames = 0, fpsAt = 0, wonAt = 0;
 var LINES = {
-  welcome: 'The Claw Machine took your friends! Walk into a golden door.', locked: 'Save the doll before it first.', allbop: 'All the toys! A bonus star appeared!',
-  cage: 'There is the cage! Shoot the lock!', saved: 'You saved your friend!', door: 'A new door is open!', outfit: 'New outfit unlocked! Find it in the playroom.',
+  welcome: 'The Claw Machine took your friends! Walk into a golden door.', locked: 'Save the doll before it first.', upstairs: 'You need 11 stars to go upstairs!', upstairsopen: 'The upstairs door is open!', closet: 'Choose your clothes! Collect stars for more outfits.', flush: 'Flushhh!', allbop: 'All the toys! A bonus star appeared!',
+  cage: 'There is the cage! Shoot the lock!', saved: 'You saved your friend!', door: 'A new door is open!', outfit: 'New outfit unlocked! Find it in the closet.',
   claw1: 'Grabby grabby! You can’t catch me!', claw2: 'Hey! My button!', claw3: 'Oh no. My batteries.', win: 'You did it! Every doll is free!',
   jumpTip: 'Press A to jump. Jump again right when you land to go higher!', shootTip: 'Press B to shoot darts.',
   l1: 'Find the stars and save Pip!', l2: 'Ride the ducks and save Mimi!', l3: 'Bounce on the jelly and save Juniper!', l4: 'Climb to the top and save Coco!', l5: 'When the claw gets stuck, shoot the glowing button!',
   pip: 'Thank you! I’m Pip.', mimi: 'You saved me! I’m Mimi.', juni: 'I’m Juniper! I knew you would come!', coco: 'I’m Coco. You’re so brave!',
-  hub: 'Welcome back to the playroom!',
-  l6: 'Ride the ladybug and save Nova!', l7: 'Swim in the fish tank and save Bibi!', l8: 'Slide on the ice and save Luna!', l9: 'Big floaty jumps! Save Zuzu!', l10: 'The ghosts are silly. Save Dot!',
+  hub: 'Welcome back to the dollhouse!',
+  l6: 'Ride the ladybug and save Nova!', l7: 'Swim in the fish tank and save Bibi!', l8: 'Slide on the ice and save Luna!', l9: 'Big floaty jumps! Save Zuzu!', l10: 'Spooky! Save Dot!',
   nova: 'I’m Nova! The flowers told me you were coming.', bibi: 'Bibi says thank you!', luna: 'Brr! I’m Luna. You warmed my heart.', zuzu: 'Zuzu! You jumped all the way here!', dot: 'I’m Dot. You were very brave.',
   ask_duck: 'Hi! I lost my three ducks. Can you find them?', ask_soap: 'Ribbit! Find my three soaps, please!', ask_cookie: 'Squeak! Can you find my three cookies?', ask_sock: 'Meow. My three socks ran away!', ask_gear: 'Beep! I dropped three gears.',
   ask_carrot: 'Can you find my three carrots?', ask_fish: 'Purr. Find my three fish toys!', ask_mitten: 'I lost three mittens in the snow!', ask_moon: 'Beep! Three little moons floated off.', ask_key: 'Boo! Can you find my three keys?',
@@ -26,10 +26,10 @@ var LINES = {
 
 // ---------- saving ----------
 var save = {stars: {l1: [], l2: [], l3: [], l4: [], l5: []}, saved: {}, outfit: 'kungfu', vol: {music: 2, voice: 3, sound: 2}, turn: 1};
-try { var old = JSON.parse(localStorage.getItem('eleanor-save')); if (old && old.stars) save = old; } catch (e) {}
+try { var old = JSON.parse(localStorage.getItem('eleanor-save-2')); if (old && old.stars) save = old; } catch (e) {}
 function fillSave() { ORDER.forEach(function (i) { if (!save.stars[i]) save.stars[i] = []; }); save.jobs = save.jobs || {}; save.gifts = save.gifts || {}; }
 fillSave();
-function keep() { try { localStorage.setItem('eleanor-save', JSON.stringify(save)); } catch (e) {} }
+function keep() { try { localStorage.setItem('eleanor-save-2', JSON.stringify(save)); } catch (e) {} }
 ['music', 'voice', 'sound'].forEach(function (k) { Audio3.set(k, save.vol[k]); });
 function starCount(id) { if (id) return (save.stars[id] || []).filter(Boolean).length; return ORDER.reduce(function (n, i) { return n + starCount(i); }, 0); }
 // the first five open one after another; the five new worlds all open once Pip is safe
@@ -92,10 +92,11 @@ function go(id) {
   level.solids.forEach(function (s, i) {
     s.bx = s.x; s.by = s.y; s.bz = s.z; s.dx = s.dy = s.dz = 0;
     if (s.move) { var one = new Lump(); if (s.ride) rideShape(one, s); else platformShape(one, s, th, 0, 0, 0, i); s.mesh = one.mesh(); s.mesh.position.set(s.x, s.y, s.z); scene.add(s.mesh); }
-    else if (!big) platformShape(l, s, th, s.x, s.y, s.z, i);
+    else if (!big && !s.skin) platformShape(l, s, th, s.x, s.y, s.z, i);
   });
   roofs = []; flakes = null;
   if (big) buildBigWorld(scene, level);
+  else if (level.room) buildHouse(scene);
   else { decorate(l, level); scene.add(l.mesh()); scene.add(groundMesh(level)); }
   if (th.water && level.water !== undefined) { var water = new T.Mesh(new T.PlaneGeometry(big ? 208 : 420, big ? 208 : 420), new T.MeshPhongMaterial({color: th.water, transparent: true, opacity: 0.82, shininess: 80})); water.rotation.x = -Math.PI / 2; water.position.y = level.water === undefined ? -30 : level.water; scene.add(water); }
 
@@ -116,27 +117,11 @@ function go(id) {
   camera.position.set(me.x, me.y + 8, me.z + 14);
 
   if (id === 'hub') {
-    livingRoom(scene);
-    BIG.concat(SIDE).forEach(function (lid, i) {
-      var main = i < 3, k = i - 3;
-      var x = main ? (i - 1) * 15 : (k < 4 ? -30 : 30), z = main ? (i === 1 ? -22 : -18) : [-26, -17, -8, 1, -23, -12, -1][k];
-      var d = makePortal(x, 0, z, main ? '#ffc21a' : THEMES[lid].accent[i % 3], true); d.id = lid; d.open = true; doors.push(d);
-      if (main) { d.g.scale.setScalar(1.45); goldSign(d.g, (i + 1) + '. ' + TITLES[lid], 6.2, 8.4); }
-      else { d.g.rotation.y = x < 0 ? Math.PI / 2 : -Math.PI / 2; goldSign(d.g, TITLES[lid], 5.6, 5.6); }
-      var who = DOLL_OF[lid];
-      if (who && save.saved[lid]) { var n = friends.length, f = makeDoll(who, OUTFITS[1 + n % 3]); f.position.set(7 + (n % 5) * 3.4, 0, 7 + Math.floor(n / 5) * 4); f.rotation.y = -0.3; scene.add(f); friends.push(f); }
-    });
-    OUTFITS.forEach(function (o, i) {
-      var x = -16 + i * 3.6, z = 9, open = starCount() >= o.stars;
-      part(scene, CYL, open ? '#fff' : '#8b8fa8', x, 0.2, z, 1.2, 0.4, 1.2);
-      var doll = makeDoll('hero', o); doll.position.set(x, 0.4, z); doll.scale.setScalar(0.7); scene.add(doll);
-      if (!open) doll.traverse(function (m) { if (m.material) { m.material = new T.MeshLambertMaterial({color: '#6d718c'}); } });
-      stands.push({x: x, z: z, o: o, open: open, doll: doll});
-    });
+    fillHouse(scene);
   }
   addJobs();
   makeDartPool(); layCoins();
-  if (id !== 'hub') addLife(level, scene); else { critters = []; blooms = []; }
+  if (id !== 'hub' && !level.noLife) addLife(level, scene); else { critters = []; blooms = []; }
   if (level.swim) { var tank = new T.Mesh(new T.PlaneGeometry(level.swim.hx * 2, level.swim.hz * 2), new T.MeshPhongMaterial({color: '#35b6e8', transparent: true, opacity: 0.45, side: T.DoubleSide, depthWrite: false})); tank.rotation.x = -Math.PI / 2; tank.position.set(level.swim.x, level.swim.top, level.swim.z); scene.add(tank); }
   Audio3.music(th.tune); Audio3.ambient(id);
   title(TITLES[id]);
@@ -148,7 +133,7 @@ function placeStar(i, p) {
 }
 
 // ---------- friends' jobs, secret presents and little lives ----------
-var job = null, gift = null, stepAt = 0, BIG = ['l1', 'l8', 'l4'], SIDE = ['l2', 'l3', 'l5', 'l6', 'l7', 'l9', 'l10'];
+var job = null, gift = null, stepAt = 0, BIG = ['l1', 'l8', 'l4', 'l2', 'l3', 'l10'], SIDE = ['l5', 'l6', 'l7', 'l9'];
 function topAt(x, z) {
   var y = level.h(x, z);
   level.solids.forEach(function (o) { if (!o.move && over(o, x, z, 0) && o.y > y) y = o.y; });
@@ -287,7 +272,7 @@ function input(id, control, value) {
 function leave(id) { delete pads[id]; }
 function begin() { screen = 'play'; go('hub'); say(starCount() || save.saved.l1 ? 'hub' : 'welcome', true); }
 function setPause(on) { paused = on; row = 0; Audio3.play('tick'); }
-var MENU = ['Keep playing', 'Music', 'Voices', 'Sounds', 'Camera turning', 'Playroom', 'New game'];
+var MENU = ['Keep playing', 'Music', 'Voices', 'Sounds', 'Camera turning', 'Dollhouse', 'New game', 'Quit game'];
 function menuMove(control, dir) {
   if (control === 'y') row = (row + dir + MENU.length) % MENU.length;
   else if (row >= 1 && row <= 3) { var k = ['music', 'voice', 'sound'][row - 1]; save.vol[k] = Math.max(0, Math.min(3, save.vol[k] + dir)); Audio3.set(k, save.vol[k]); keep(); }
@@ -298,6 +283,7 @@ function menuPick() {
   if (row === 0) setPause(false);
   else if (row === 5) { setPause(false); if (level.id !== 'hub') { go('hub'); say('hub', true); } }
   else if (row === 6) holdNew = 0;
+  else if (row === 7) { if (window.TV && TV.quit) TV.quit(); }
   else if (row < 4) menuMove('x', save.vol[['music', 'voice', 'sound'][row - 1]] === 3 ? -3 : 1);
   else menuMove('x', save.turn === 2 ? -2 : 1);
 }
@@ -556,6 +542,11 @@ function moveFoes(dt) {
       }
       continue;
     }
+    if (def.rises && !(f.up >= 1)) {
+      var near = Math.hypot(me.x - f.x, me.z - f.z) < 13;
+      f.up = (f.up || 0) + (near || f.up > 0 ? dt * 1.2 : 0);
+      f.g.position.set(f.x, f.y - 2.9 * (1 - Math.min(1, f.up)), f.z); f.g.visible = f.up > 0; continue;
+    }
     var dx = me.x - f.x, dz = me.z - f.z, d = Math.hypot(dx, dz), chase = d < 12 && Math.abs(me.y - f.y) < 4 && !me.bubble && !me.dead && me.safe <= 0;
     f.turn -= dt;
     if (chase) f.a = Math.atan2(dx, dz); else if (f.turn <= 0) { f.turn = 1.5 + Math.random() * 2; f.a += (Math.random() - 0.5) * 3; }
@@ -597,6 +588,7 @@ function collectStar(s) {
   var before = starCount(); save.stars[level.id][s.i] = true; keep();
   say('star' + starCount(level.id), true); Audio3.yell('got');
   title('Star ' + starCount(level.id) + ' of 5');
+  if (before < UPSTAIRS && starCount() >= UPSTAIRS) { say('upstairsopen'); title('Upstairs is open!'); }
   if (OUTFITS.some(function (o) { return o.stars > before && o.stars <= starCount(); })) say('outfit');
 }
 
@@ -609,7 +601,7 @@ function openCage() {
 }
 
 function update(dt) {
-  if (screen === 'title') { t += dt; hero.position.set(0, 0, 9); hero.rotation.y = Math.sin(t * 0.8) * 0.35; hero.userData.arms[0].rotation.z = -0.9 - Math.sin(t * 6) * 0.3; stands.forEach(function (st) { st.doll.visible = false; }); camera.position.set(0, 3.4, 16.2); camera.lookAt(0, 2.2, 9); shadow.position.set(0, 0.06, 9); shadow.scale.setScalar(0.9); return; }
+  if (screen === 'title') { t += dt; hero.position.set(0, 0, 14); hero.rotation.y = Math.sin(t * 0.8) * 0.35; hero.userData.arms[0].rotation.z = -0.9 - Math.sin(t * 6) * 0.3; stands.forEach(function (st) { st.doll.visible = false; }); camera.position.set(0, 8, 40); camera.lookAt(0, 7, 4); shadow.position.set(0, 0.06, 14); shadow.scale.setScalar(0.9); return; }
   watchNewGame(dt);
   if (paused) return;
   t += dt;
@@ -645,7 +637,7 @@ function update(dt) {
     var st = stars[i]; st.g.rotation.y += dt * 2.2; st.g.position.y = st.y + Math.sin(t * 2.5 + st.i) * 0.25;
     if (!me.bubble && Math.hypot(st.x - me.x, st.z - me.z) < 2 && st.y - me.y > -1.6 && st.y - me.y < 3.6) collectStar(st);
   }
-  moveDarts(dt);
+  moveDarts(dt); liveHouse(); liveFun();
   for (i = bits.length - 1; i >= 0; i--) {
     var b = bits[i]; b.life -= dt; b.vy -= 18 * dt;
     b.g.position.x += b.vx * dt; b.g.position.y += b.vy * dt; b.g.position.z += b.vz * dt; b.g.rotation.x += dt * 7; b.g.rotation.z += dt * 5;
@@ -665,13 +657,13 @@ function update(dt) {
   friends.forEach(function (f, k) { f.position.y = level.id === 'hub' ? Math.max(0, Math.sin(t * 3 + k * 1.7)) * 0.5 : Math.abs(Math.sin(t * 6 + k)) * 0.8; });
   if (portal) { portal.glow.material.opacity = 0.6 + Math.sin(t * 5) * 0.2; if (Math.hypot(portal.x - me.x, portal.z - me.z) < 1.8 && Math.abs(me.y - portal.y) < 2) { go('hub'); say('hub', true); return; } }
   for (i = 0; i < doors.length; i++) {
-    var d = doors[i], close = Math.hypot(d.x - me.x, d.z - me.z) < 1.9;
+    var d = doors[i], close = Math.hypot(d.x - me.x, d.z - me.z) < 1.9 && Math.abs(d.y - me.y) < 3;
     if (close && d.open) { go(d.id); say(d.id, true); if (d.id === 'l1' && !save.saved.l1) { say('jumpTip'); say('shootTip'); } Audio3.yell('letsgo'); return; }
     if (close && !d.open && t - (d.told || -9) > 6) { d.told = t; say('locked', true); }
   }
   stands.forEach(function (st) {
     st.doll.rotation.y += dt * 0.8;
-    if (Math.hypot(st.x - me.x, st.z - me.z) < 1.7 && st.open && save.outfit !== st.o.id) {
+    if (me.y < 3 && Math.hypot(st.x - me.x, st.z - me.z) < 1.7 && st.open && save.outfit !== st.o.id) {
       save.outfit = st.o.id; keep(); say('wear', true); burst(st.x, 2, st.z, 30); title(st.o.name);
       var next = makeDoll('hero', st.o), gun = makeGun(); gun.position.set(0.46, -0.52, 0.12); next.userData.arms[1].add(gun);
       scene.remove(hero); hero = next; u = hero.userData; scene.add(hero);
@@ -683,6 +675,7 @@ function update(dt) {
 }
 
 function moveCamera(dt, s) {
+  if (inStage()) return dollCam(dt, s);
   var speed = Math.hypot(me.vx, me.vz);
   if (speed > 3 && !me.bubble) {
     var behind = Math.atan2(Math.sin(me.face - camAngle), Math.cos(me.face - camAngle));
@@ -726,7 +719,7 @@ function face(who, x, y, r) {  // a little picture of the doll
 }
 
 function goal() {
-  if (level.id === 'hub') { var next = null; doors.forEach(function (d) { if (d.open && (!next || !save.saved[d.id])) if (!next || save.saved[next.id]) next = d; }); return next; }
+  if (level.id === 'hub') { var next = null; doors.forEach(function (d) { if (d.open && Math.abs(d.y - me.y) < 4 && (!next || !save.saved[d.id])) if (!next || save.saved[next.id]) next = d; }); return next; }
   if (portal) return portal;
   if (boss && boss.state !== 'dead') return boss;
   return cage;
@@ -755,7 +748,7 @@ function drawHud() {
     c.restore();
     var todo = level.boss ? (save.saved.l5 ? 'You beat the claw!' : 'Shoot the green button!') : saved ? 'Saved! Find stars or go in the gold door' : 'Climb to the cage and save ' + DOLL_NAMES[who];
     c.font = '900 30px sans-serif'; var tw = c.measureText(todo).width + 44; card(W / 2 - tw / 2, 164, tw, 48, '#1b1f5acc', 22); text(todo, W / 2, 189, 30);
-  } else { card(18, 14, 320, 90, '#ffffffdd', 28); text('★ ' + starCount() + ' / 50', 178, 60, 54, '#ffd521'); }
+  } else { card(18, 14, 320, 90, '#ffffffdd', 28); text('★ ' + starCount() + ' / 50', 178, 60, 54, '#ffd521'); if (!upstairsOpen()) { card(18, 112, 320, 46, '#1b1f5acc', 18); text(UPSTAIRS - starCount() + ' more to go upstairs', 178, 136, 24); } }
   var g = goal();
   if (g && Math.hypot(g.x - me.x, g.z - me.z) > 9) {
     var a = Math.atan2(g.x - me.x, g.z - me.z) - camAngle;
@@ -773,12 +766,12 @@ function drawMenu() {
   c.fillStyle = '#1b1f5ad8'; c.fillRect(0, 0, W, H);
   text('Paused', 420, 80, 62);
   MENU.forEach(function (m, i) {
-    var y = 130 + i * 70, on = row === i;
-    card(160, y, 520, 62, on ? '#ffe135' : '#ffffff22', 26);
+    var y = 124 + i * 61, on = row === i;
+    card(160, y, 520, 54, on ? '#ffe135' : '#ffffff22', 26);
     var label = m;
     if (i >= 1 && i <= 3) { var v = save.vol[['music', 'voice', 'sound'][i - 1]]; label += '   ' + (v ? '●●●'.slice(0, v) + '○○○'.slice(v) : 'off'); }
     if (i === 4) label += '   ' + ['slow', 'normal', 'fast'][save.turn];
-    text(label, 420, y + 33, 30, on ? '#fff' : '#cfd4ff');
+    text(label, 420, y + 29, 30, on ? '#fff' : '#cfd4ff');
   });
   // a picture list of what to do here
   card(740, 140, 420, 440, '#ffffff', 30);
@@ -790,7 +783,7 @@ function drawMenu() {
       [foes.every(function (f) { return f.dead; }) ? '✅' : '🎯', 'Bop all the toys'],
       [save.jobs[level.id] ? '✅' : '🤝', 'Help the friend'], [save.gifts[level.id] ? '✅' : '🎁', 'Find the present']];
   list.forEach(function (row, i) { c.font = '46px sans-serif'; c.fillText(row[0], 770, 250 + i * 68); c.font = '900 28px sans-serif'; c.fillText(row[1], 844, 250 + i * 68); });
-  text('Stick: choose    A: pick    Start: play', W / 2, 640, 24);
+  text('Stick: choose    A: pick    Start: play', W / 2, 636, 24);
   text(holdNew >= 0 ? 'Keep holding A to erase everything… ' + Math.ceil(3 - holdNew) : row === 6 ? 'Grown-ups: HOLD A for 3 seconds to erase all progress' : 'Grown-ups: hold Back to leave', W / 2, 682, holdNew >= 0 ? 32 : 22);
 }
 

@@ -11,6 +11,8 @@ public class Voice {
     private volatile boolean ready;
     private volatile String waiting;
 
+    Runnable quit;  // what "Quit game" in a pause menu does
+
     Voice(Context c) {
         tts = new TextToSpeech(c.getApplicationContext(), new TextToSpeech.OnInitListener() {
             public void onInit(int status) {
@@ -27,6 +29,10 @@ public class Voice {
     @JavascriptInterface public void say(String text) {
         if (ready) tts.speak(text, TextToSpeech.QUEUE_FLUSH, null);
         else waiting = text;
+    }
+
+    @JavascriptInterface public void quit() {
+        if (quit != null) quit.run();
     }
 
     void stop() {
