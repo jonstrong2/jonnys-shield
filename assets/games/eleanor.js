@@ -81,6 +81,7 @@ function numberSign(n, locked, parent) {
 }
 
 function go(id) {
+  if (two.cur) use(0);
   if (scene) scene.traverse(function (o) { if (o.geometry && [BOX, BALL, LOW, CYL, CONE, DISC, STAR_GEO].indexOf(o.geometry) < 0) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } });
   level = LEVELS[id]().build(); var th = level.theme;
   scene = new T.Scene(); scene.fog = new T.Fog(th.low, 80, 230);
@@ -125,6 +126,7 @@ function go(id) {
   if (level.swim) { var tank = new T.Mesh(new T.PlaneGeometry(level.swim.hx * 2, level.swim.hz * 2), new T.MeshPhongMaterial({color: '#35b6e8', transparent: true, opacity: 0.45, side: T.DoubleSide, depthWrite: false})); tank.rotation.x = -Math.PI / 2; tank.position.set(level.swim.x, level.swim.top, level.swim.z); scene.add(tank); }
   Audio3.music(th.tune); Audio3.ambient(id);
   title(TITLES[id]); since = t;
+  if (two.active) addPartner();
 }
 
 function placeStar(i, p) {
@@ -251,6 +253,7 @@ function input(id, control, value) {
   Audio3.init();
   var p = padFor(id), was = p[control];
   p[control] = value;
+  if (twoInput(id, control, value, was)) return;
   if (screen === 'title') { if (value && !was && (control === 'a' || control === 'start' || control === 'b')) begin(); return; }
   if (control === 'start') { if (value && !was) setPause(!paused); return; }
   if (paused) {
@@ -261,7 +264,11 @@ function input(id, control, value) {
     } else if (value && !was && control === 'a') menuPick(); else if (value && !was && control === 'b') setPause(false);
     return;
   }
-  if (!value || was || me.dead) return;
+  use(playerOf(id));
+  if (value && !was && !me.dead) press(control);
+  use(0);
+}
+function press(control) {
   if (control === 'a') { if (me.bubble) popBubble(); else me.buffer = 0.18; }
   if (control === 'b') {
     // only stomp when there is floor underneath: over a gap, B just shoots
@@ -269,21 +276,23 @@ function input(id, control, value) {
     if (!me.ground && !me.bubble && under > -900 && me.y - under > 1.6) stomp(); else me.shot = Math.min(me.shot, 0);
   }
 }
-function leave(id) { delete pads[id]; }
+function leave(id) { delete pads[id]; if (two.active && id === two.id) dropPartner(); }
 function begin() { screen = 'play'; go('hub'); say(starCount() || save.saved.l1 ? 'hub' : 'welcome', true); }
 function setPause(on) { paused = on; row = 0; Audio3.play('tick'); }
-var MENU = ['Keep playing', 'Music', 'Voices', 'Sounds', 'Camera turning', 'Dollhouse', 'New game', 'Quit game'];
+var MENU = ['Keep playing', 'Music', 'Voices', 'Sounds', 'Camera turning', 'Split screen', 'Dollhouse', 'New game', 'Quit game'];
 function menuMove(control, dir) {
   if (control === 'y') row = (row + dir + MENU.length) % MENU.length;
   else if (row >= 1 && row <= 3) { var k = ['music', 'voice', 'sound'][row - 1]; save.vol[k] = Math.max(0, Math.min(3, save.vol[k] + dir)); Audio3.set(k, save.vol[k]); keep(); }
+  else if (row === 5) setTwo(!two.on);
   else if (row === 4) { save.turn = Math.max(0, Math.min(2, save.turn + dir)); keep(); }
   Audio3.play('tick');
 }
 function menuPick() {
   if (row === 0) setPause(false);
-  else if (row === 5) { setPause(false); if (level.id !== 'hub') { go('hub'); say('hub', true); } }
-  else if (row === 6) holdNew = 0;
-  else if (row === 7) { if (window.TV && TV.quit) TV.quit(); }
+  else if (row === 5) { setTwo(!two.on); if (two.on) { setPause(false); title('Player 2: press A'); } Audio3.play('tick'); }
+  else if (row === 6) { setPause(false); if (level.id !== 'hub') { go('hub'); say('hub', true); } }
+  else if (row === 7) holdNew = 0;
+  else if (row === 8) { if (window.TV && TV.quit) TV.quit(); }
   else if (row < 4) menuMove('x', save.vol[['music', 'voice', 'sound'][row - 1]] === 3 ? -3 : 1);
   else menuMove('x', save.turn === 2 ? -2 : 1);
 }
@@ -295,6 +304,7 @@ function invite(picture) { var img = new Image(); img.onload = function () { inv
 function stick() {
   var x = 0, y = 0, cam = 0, fire = false;
   for (var id in pads) {
+    if (playerOf(id) !== two.cur) continue;
     var p = pads[id];
     if (Math.abs(p.x) > Math.abs(x)) x = p.x;
     if (Math.abs(p.y) > Math.abs(y)) y = p.y;
@@ -529,6 +539,7 @@ function hit(f, power) {
 function moveFoes(dt) {
   for (var i = foes.length - 1; i >= 0; i--) {
     var f = foes[i], h = f.home, def = f.def;
+    if (two.active) use(nearestPlayer(f.x, f.z));
     var away = Math.hypot(me.x - f.x, me.z - f.z) > 70;  // too far to see: rest
     f.g.visible = !away; if (away && !f.dead) continue;
     if (f.dead) {  // flops over with crosses for eyes, then fades away
@@ -571,6 +582,7 @@ function moveFoes(dt) {
       }
     }
   }
+  use(0);
 }
 
 function burst(x, y, z, n) {
@@ -599,25 +611,89 @@ function openCage() {
   title('You saved ' + DOLL_NAMES[cage.who] + '!');
   portal = makePortal(cage.x - 4.5, cage.y, cage.z, '#ffd23f', true);
 }
-
 function update(dt) {
   if (screen === 'title') { t += dt; hero.position.set(0, 0, 14); hero.rotation.y = Math.sin(t * 0.8) * 0.35; hero.userData.arms[0].rotation.z = -0.9 - Math.sin(t * 6) * 0.3; stands.forEach(function (st) { st.doll.visible = false; }); camera.position.set(0, 8, 40); camera.lookAt(0, 7, 4); shadow.position.set(0, 0.06, 14); shadow.scale.setScalar(0.9); return; }
   watchNewGame(dt);
   if (paused) return;
   t += dt;
-  var s = stick(), u = hero.userData, i;
-  if (me.dead) { flopping(dt); moveFoes(dt); liveWorld(dt); return; }
+  var i;
   movePlatforms(dt);
-  me.shot -= dt; me.safe = Math.max(0, me.safe - dt);
-  walkAbout(dt, s);
-  if (s.fire && me.shot <= 0 && !me.bubble && !me.stomp) shoot();
+  each(function () {
+    if (me.dead) { flopping(dt); return; }
+    me.shot -= dt; me.safe = Math.max(0, me.safe - dt);
+    var s = stick();
+    walkAbout(dt, s);
+    if (s.fire && me.shot <= 0 && !me.bubble && !me.stomp) shoot();
+  });
   moveFoes(dt);
-  doJobs(dt); liveWorld(dt); liveBigWorld(dt); moveCoins(dt); rescueHearts(dt);
-  if (boss) moveBoss(dt);
+  liveWorld(dt); liveBigWorld(dt); moveCoins(dt);
+  if (boss) { if (two.active) use(nearestPlayer(boss.x, boss.z)); moveBoss(dt); use(0); }
+  stars.forEach(function (st) { st.g.rotation.y += dt * 2.2; st.g.position.y = st.y + Math.sin(t * 2.5 + st.i) * 0.25; });
+  each(function () {
+    if (me.dead) return;
+    doJobs(dt); rescueHearts(dt); pose(dt);
+    for (var k = stars.length - 1; k >= 0; k--) {
+      var st = stars[k];
+      if (!me.bubble && Math.hypot(st.x - me.x, st.z - me.z) < 2 && st.y - me.y > -1.6 && st.y - me.y < 3.6) collectStar(st);
+    }
+    liveHouse(); liveFun();
+  });
+  moveDarts(dt);
+  for (i = bits.length - 1; i >= 0; i--) {
+    var b = bits[i]; b.life -= dt; b.vy -= 18 * dt;
+    b.g.position.x += b.vx * dt; b.g.position.y += b.vy * dt; b.g.position.z += b.vz * dt; b.g.rotation.x += dt * 7; b.g.rotation.z += dt * 5;
+    if (b.life <= 0) { scene.remove(b.g); b.g.material.dispose(); bits.splice(i, 1); }
+  }
 
+  if (cage) {
+    if (!cage.open) each(function () {
+      var near = Math.hypot(cage.x - me.x, cage.z - me.z);
+      if (near < 14 && Math.abs(me.y - cage.y) < 4 && !cage.told) { cage.told = true; say('cage'); }
+      if (!cage.open && near < 3.2 && Math.abs(me.y - cage.y) < 3) openCage();
+    });
+    cage.doll.position.y = cage.open ? Math.abs(Math.sin(t * 6)) * 0.9 : 0;
+    cage.doll.rotation.y = Math.atan2(me.x - cage.x, me.z - cage.z);
+    cage.lock.visible = !cage.open;
+    if (cage.open) { cage.open += dt; cage.bars.position.y = cage.open * cage.open * 9; cage.bars.visible = cage.open < 3; }
+    else cage.lock.rotation.z = Math.sin(t * 4) * 0.12;
+  }
+  friends.forEach(function (f, k) { f.position.y = level.id === 'hub' ? Math.max(0, Math.sin(t * 3 + k * 1.7)) * 0.5 : Math.abs(Math.sin(t * 6 + k)) * 0.8; });
+  // either player can lead the way through a door
+  var next = null;
+  if (portal) portal.glow.material.opacity = 0.6 + Math.sin(t * 5) * 0.2;
+  stands.forEach(function (st) { st.doll.rotation.y += dt * 0.8; });
+  each(function (who) {
+    if (me.dead || next) return;
+    if (portal && Math.hypot(portal.x - me.x, portal.z - me.z) < 1.8 && Math.abs(me.y - portal.y) < 2) next = 'hub';
+    doors.forEach(function (d) {
+      var close = Math.hypot(d.x - me.x, d.z - me.z) < 1.9 && Math.abs(d.y - me.y) < 3;
+      if (close && d.open) next = d.id;
+      if (close && !d.open && t - (d.told || -9) > 6) { d.told = t; say('locked', true); }
+    });
+    stands.forEach(function (st) {
+      var mine = who ? (two.look || OUTFITS[2]).id : save.outfit;
+      if (me.y < 3 && Math.hypot(st.x - me.x, st.z - me.z) < 1.7 && st.open && mine !== st.o.id) wear(st, who);
+    });
+  });
+  if (next) { go(next); say(next, true); if (next === 'l1' && !save.saved.l1) { say('jumpTip'); say('shootTip'); } if (next !== 'hub') Audio3.yell('letsgo'); return; }
+  keepTogether();
+  if (wonAt && Math.random() < dt * 6) burst(me.x + (Math.random() - 0.5) * 18, me.y + 7 + Math.random() * 6, me.z + (Math.random() - 0.5) * 18, 8);
+
+  each(function () { if (!me.dead) moveCamera(dt, stick()); });
+}
+
+function wear(st, who) {
+  var next, gun;
+  if (who) { two.look = st.o; next = lookDoll(st.o); }
+  else { save.outfit = st.o.id; keep(); next = makeDoll('hero', st.o); gun = makeGun(); gun.position.set(0.46, -0.52, 0.12); next.userData.arms[1].add(gun); }
+  say('wear', true); burst(st.x, 2, st.z, 30); title(st.o.name);
+  scene.remove(hero); hero = next; if (two.active) ring(hero, who ? '#4cc9f0' : '#ff6fb5'); scene.add(hero);
+}
+// how the doll stands, runs and flips
+function pose(dt) {
+  var s = stick(), u = hero.userData;
   // the doll
   var speed = Math.hypot(me.vx, me.vz), run = me.ground && speed > 1.5 ? Math.sin(t * 13) : 0;
-  if (me.dead) return;  // she has just flopped
   var party = t - partyAt < 2.2 && me.ground && speed < 2;
   if (party) { me.face += dt * 9; run = Math.sin(t * 16); if (Math.random() < dt * 5) burst(me.x, me.y + 5, me.z, 6); }
   hero.position.set(me.x, me.y + Math.abs(run) * (party ? 0.7 : 0.12), me.z); hero.rotation.set(0, me.face, 0);
@@ -632,46 +708,6 @@ function update(dt) {
   // the shadow shows where you will land
   var fl = floorAt(me.x, me.z, me.y);
   shadow.visible = fl > -900; shadow.position.set(me.x, fl + 0.07, me.z); shadow.scale.setScalar(Math.max(0.45, 0.95 - (me.y - fl) * 0.05));
-
-  for (i = stars.length - 1; i >= 0; i--) {
-    var st = stars[i]; st.g.rotation.y += dt * 2.2; st.g.position.y = st.y + Math.sin(t * 2.5 + st.i) * 0.25;
-    if (!me.bubble && Math.hypot(st.x - me.x, st.z - me.z) < 2 && st.y - me.y > -1.6 && st.y - me.y < 3.6) collectStar(st);
-  }
-  moveDarts(dt); liveHouse(); liveFun();
-  for (i = bits.length - 1; i >= 0; i--) {
-    var b = bits[i]; b.life -= dt; b.vy -= 18 * dt;
-    b.g.position.x += b.vx * dt; b.g.position.y += b.vy * dt; b.g.position.z += b.vz * dt; b.g.rotation.x += dt * 7; b.g.rotation.z += dt * 5;
-    if (b.life <= 0) { scene.remove(b.g); b.g.material.dispose(); bits.splice(i, 1); }
-  }
-
-  if (cage) {
-    var near = Math.hypot(cage.x - me.x, cage.z - me.z);
-    if (!cage.open && near < 14 && Math.abs(me.y - cage.y) < 4 && !cage.told) { cage.told = true; say('cage'); }
-    if (!cage.open && near < 3.2 && Math.abs(me.y - cage.y) < 3) openCage();
-    cage.doll.position.y = cage.open ? Math.abs(Math.sin(t * 6)) * 0.9 : 0;
-    cage.doll.rotation.y = Math.atan2(me.x - cage.x, me.z - cage.z);
-    cage.lock.visible = !cage.open;
-    if (cage.open) { cage.open += dt; cage.bars.position.y = cage.open * cage.open * 9; cage.bars.visible = cage.open < 3; }
-    else cage.lock.rotation.z = Math.sin(t * 4) * 0.12;
-  }
-  friends.forEach(function (f, k) { f.position.y = level.id === 'hub' ? Math.max(0, Math.sin(t * 3 + k * 1.7)) * 0.5 : Math.abs(Math.sin(t * 6 + k)) * 0.8; });
-  if (portal) { portal.glow.material.opacity = 0.6 + Math.sin(t * 5) * 0.2; if (Math.hypot(portal.x - me.x, portal.z - me.z) < 1.8 && Math.abs(me.y - portal.y) < 2) { go('hub'); say('hub', true); return; } }
-  for (i = 0; i < doors.length; i++) {
-    var d = doors[i], close = Math.hypot(d.x - me.x, d.z - me.z) < 1.9 && Math.abs(d.y - me.y) < 3;
-    if (close && d.open) { go(d.id); say(d.id, true); if (d.id === 'l1' && !save.saved.l1) { say('jumpTip'); say('shootTip'); } Audio3.yell('letsgo'); return; }
-    if (close && !d.open && t - (d.told || -9) > 6) { d.told = t; say('locked', true); }
-  }
-  stands.forEach(function (st) {
-    st.doll.rotation.y += dt * 0.8;
-    if (me.y < 3 && Math.hypot(st.x - me.x, st.z - me.z) < 1.7 && st.open && save.outfit !== st.o.id) {
-      save.outfit = st.o.id; keep(); say('wear', true); burst(st.x, 2, st.z, 30); title(st.o.name);
-      var next = makeDoll('hero', st.o), gun = makeGun(); gun.position.set(0.46, -0.52, 0.12); next.userData.arms[1].add(gun);
-      scene.remove(hero); hero = next; u = hero.userData; scene.add(hero);
-    }
-  });
-  if (wonAt && Math.random() < dt * 6) burst(me.x + (Math.random() - 0.5) * 18, me.y + 7 + Math.random() * 6, me.z + (Math.random() - 0.5) * 18, 8);
-
-  moveCamera(dt, s);
 }
 
 function moveCamera(dt, s) {
@@ -737,7 +773,7 @@ function drawHud() {
   if (level.id !== 'hub') {
     // who you are saving, big stars, the friend's job, and one line saying what to do
     var who = level.doll, saved = save.saved[level.id];
-    drawHearts();
+    if (!splitNow) drawHearts(true);
     c.save(); c.translate(W / 2, 0); c.scale(0.62, 0.62); c.translate(-W / 2 + 120, 0);
     card(18, 14, 118, 118, saved ? '#ffe135' : '#ffffffee', 28); face(who, 77, 76, 46);
     if (!saved) text('🔒', 118, 112, 34);
@@ -751,7 +787,7 @@ function drawHud() {
     if (t - since < 7) { c.font = '900 22px sans-serif'; var tw = c.measureText(todo).width + 36; card(W / 2 - tw / 2, 96, tw, 36, '#1b1f5acc', 16); text(todo, W / 2, 115, 22); }
   } else { c.save(); c.scale(0.62, 0.62); card(18, 14, 320, 90, '#ffffffdd', 28); text('★ ' + starCount() + ' / 50', 178, 60, 54, '#ffd521'); if (!upstairsOpen()) { card(18, 112, 320, 46, '#1b1f5acc', 18); text(UPSTAIRS - starCount() + ' more to go upstairs', 178, 136, 24); } c.restore(); }
   var g = goal();
-  if (g && Math.hypot(g.x - me.x, g.z - me.z) > 9) {
+  if (splitNow) drawSplitHud(); else if (g && Math.hypot(g.x - me.x, g.z - me.z) > 9) {
     var a = Math.atan2(g.x - me.x, g.z - me.z) - camAngle;
     c.save(); c.translate(W - 46, 42); c.scale(0.62, 0.62); c.rotate(Math.atan2(-Math.cos(a), -Math.sin(a)));
     c.beginPath(); c.moveTo(34, 0); c.lineTo(-16, -24); c.lineTo(-5, 0); c.lineTo(-16, 24); c.closePath();
@@ -767,12 +803,13 @@ function drawMenu() {
   c.fillStyle = '#1b1f5ad8'; c.fillRect(0, 0, W, H);
   text('Paused', 420, 80, 62);
   MENU.forEach(function (m, i) {
-    var y = 124 + i * 61, on = row === i;
-    card(160, y, 520, 54, on ? '#ffe135' : '#ffffff22', 26);
+    var y = 112 + i * 55, on = row === i;
+    card(160, y, 520, 49, on ? '#ffe135' : '#ffffff22', 26);
     var label = m;
     if (i >= 1 && i <= 3) { var v = save.vol[['music', 'voice', 'sound'][i - 1]]; label += '   ' + (v ? '●●●'.slice(0, v) + '○○○'.slice(v) : 'off'); }
     if (i === 4) label += '   ' + ['slow', 'normal', 'fast'][save.turn];
-    text(label, 420, y + 29, 30, on ? '#fff' : '#cfd4ff');
+    if (i === 5) label += '   ' + (two.on ? (two.active ? '2 players' : 'waiting for P2') : 'off');
+    text(label, 420, y + 26, 30, on ? '#fff' : '#cfd4ff');
   });
   // a picture list of what to do here
   card(740, 140, 420, 440, '#ffffff', 30);
@@ -785,7 +822,7 @@ function drawMenu() {
       [save.jobs[level.id] ? '✅' : '🤝', 'Help the friend'], [save.gifts[level.id] ? '✅' : '🎁', 'Find the present']];
   list.forEach(function (row, i) { c.font = '46px sans-serif'; c.fillText(row[0], 770, 250 + i * 68); c.font = '900 28px sans-serif'; c.fillText(row[1], 844, 250 + i * 68); });
   text('Stick: choose    A: pick    Start: play', W / 2, 636, 24);
-  text(holdNew >= 0 ? 'Keep holding A to erase everything… ' + Math.ceil(3 - holdNew) : row === 6 ? 'Grown-ups: HOLD A for 3 seconds to erase all progress' : 'Grown-ups: hold Back to leave', W / 2, 682, holdNew >= 0 ? 32 : 22);
+  text(holdNew >= 0 ? 'Keep holding A to erase everything… ' + Math.ceil(3 - holdNew) : row === 7 ? 'Grown-ups: HOLD A for 3 seconds to erase all progress' : 'Grown-ups: hold Back to leave', W / 2, 682, holdNew >= 0 ? 32 : 22);
 }
 
 document.addEventListener('keydown', function (e) { if (!e.repeat) keys(e, 1); });
@@ -800,7 +837,7 @@ Audio3.init(); Audio3.say('title');
 var before = 0;
 requestAnimationFrame(function frame(now) {
   var dt = Math.min(0.04, (now - before) / 1000 || 0); before = now;
-  update(dt); renderer.render(scene, camera); drawHud();
+  update(dt); drawWorld(); drawHud();
   frames++; if (now - fpsAt > 1000) { fps = Math.round(frames * 1000 / (now - fpsAt)); frames = 0; fpsAt = now; }
   requestAnimationFrame(frame);
 });

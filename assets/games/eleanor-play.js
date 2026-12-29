@@ -34,6 +34,10 @@ function flopping(dt) {
   if (me.dead < 2.4) return;
   me.dead = 0; health = MAX_HALF; crossEyes(false); hero.rotation.set(0, Math.PI, 0);
   me.x = level.spawn[0]; me.y = level.spawn[1]; me.z = level.spawn[2]; me.face = Math.PI; me.ground = TERRAIN; TERRAIN.y = me.y; me.safe = 2.5;
+  if (two.active) {
+    var mate = two.p[1 - two.cur], spot = mate.safe[mate.safe.length - 1];
+    if (!mate.me.dead) { me.x = spot.x; me.y = spot.y; me.z = spot.z; TERRAIN.y = me.y; me.ground = null; }
+  }
   safe = [{x: me.x, y: me.y, z: me.z}]; camAngle = Math.PI; camera.position.set(me.x, me.y + 8, me.z + 14);
   burst(me.x, me.y + 2, me.z, 30); Audio3.play('pop');
 }
@@ -108,17 +112,18 @@ function moveCoins(dt) {
   var list = coins.list;
   for (var i = 0; i < list.length; i++) {
     var k = list[i];
-    if (!k.got && !me.bubble && !me.dead && Math.abs(k.x - me.x) < 1.9 && Math.abs(k.z - me.z) < 1.9 && k.y - me.y > -1.5 && k.y - me.y < 3.4) { k.got = true; gotCoin(k.x, k.y, k.z); }
+    if (!k.got && anyone(function (p) { return !p.bubble && !p.dead && Math.abs(k.x - p.x) < 1.9 && Math.abs(k.z - p.z) < 1.9 && k.y - p.y > -1.5 && k.y - p.y < 3.4; })) { k.got = true; gotCoin(k.x, k.y, k.z); }
     coinDummy.position.set(k.x, k.y, k.z); coinDummy.rotation.set(0, t * 3 + i * 0.4, 0);
-    coinDummy.scale.setScalar(k.got || Math.hypot(k.x - me.x, k.z - me.z) > 90 ? 0 : 1); coinDummy.updateMatrix();
+    coinDummy.scale.setScalar(k.got || !anyone(function (p) { return Math.hypot(k.x - p.x, k.z - p.z) < 90; }) ? 0 : 1); coinDummy.updateMatrix();
     coins.mesh.setMatrixAt(i, coinDummy.matrix);
   }
   coins.mesh.instanceMatrix.needsUpdate = true;
   for (i = loose.length - 1; i >= 0; i--) {
     var c = loose[i], p = c.g.position; c.age += dt; c.g.rotation.y += dt * 9;
     if (c.age < 0.45) { c.vy -= 30 * dt; p.x += c.vx * dt; p.y += c.vy * dt; p.z += c.vz * dt; }
-    else { var pull = Math.min(1, (c.age - 0.3) * 14 * dt); p.x += (me.x - p.x) * pull; p.y += (me.y + 1.4 - p.y) * pull; p.z += (me.z - p.z) * pull; }
-    if (c.age > 0.45 && Math.hypot(p.x - me.x, p.z - me.z) < 1.2 || c.age > 3) { gotCoin(p.x, p.y, p.z); scene.remove(c.g); c.g.geometry.dispose(); c.g.material.dispose(); loose.splice(i, 1); }
+    var to = two.active ? meOf(nearestPlayer(p.x, p.z)) : me;
+    if (c.age >= 0.45) { var pull = Math.min(1, (c.age - 0.3) * 14 * dt); p.x += (to.x - p.x) * pull; p.y += (to.y + 1.4 - p.y) * pull; p.z += (to.z - p.z) * pull; }
+    if (c.age > 0.45 && Math.hypot(p.x - to.x, p.z - to.z) < 1.2 || c.age > 3) { gotCoin(p.x, p.y, p.z); scene.remove(c.g); c.g.geometry.dispose(); c.g.material.dispose(); loose.splice(i, 1); }
   }
 }
 
@@ -188,7 +193,7 @@ function freeDarts(host) { pool.forEach(function (d) { if (d.host === host) { sc
 
 // ---------- hearts and coins on screen ----------
 function heartPath(x, y, s) { c.beginPath(); c.moveTo(x, y + s); c.bezierCurveTo(x - s * 1.6, y - s * 0.1, x - s * 0.9, y - s * 1.2, x, y - s * 0.4); c.bezierCurveTo(x + s * 0.9, y - s * 1.2, x + s * 1.6, y - s * 0.1, x, y + s); c.closePath(); }
-function drawHearts() {
+function drawHearts(withCoins) {
   c.save(); c.scale(0.62, 0.62);
   card(18, 14, 452, 62, '#ffffffdd', 24);
   for (var i = 0; i < 10; i++) {
@@ -197,6 +202,7 @@ function drawHearts() {
     if (full > 0) { c.save(); if (full === 1) { c.beginPath(); c.rect(x - 30, 0, 30, 90); c.clip(); } heartPath(x, 46, 17 * beat); c.fillStyle = '#ff2f62'; c.fill(); c.restore(); }
     heartPath(x, 46, 17 * beat); c.lineWidth = 3; c.strokeStyle = '#6b1840'; c.stroke();
   }
+  if (!withCoins) { c.restore(); return; }
   card(18, 84, 150, 50, '#ffffffdd', 18);
   c.beginPath(); c.arc(46, 109, 16, 0, 7); c.fillStyle = '#ffcf1a'; c.fill(); c.lineWidth = 4; c.strokeStyle = '#8a5a00'; c.stroke();
   text(String(coinsGot), 110, 111, 32);
