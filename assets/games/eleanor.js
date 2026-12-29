@@ -395,8 +395,8 @@ function stomp() { me.stomp = 0.18; me.vy = 0; me.vx = me.vz = 0; Audio3.yell('s
 function land(s) {
   var hard = me.vy < -6;
   me.y = s.y; me.vy = 0;
-  if (s.bounce) { me.vy = 23; me.ground = null; me.stage = 1; me.stomp = 0; me.flip = 0.001; Audio3.play('boing'); Audio3.yell('jump3'); return; }
-  me.ground = s; me.landed = t; me.flip = 0;
+  if (s.bounce) { me.vy = 23; me.ground = null; me.stage = 1; me.stomp = 0; me.flip = 0.001; Audio3.play('boing'); Audio3.yell('jump3'); aimBounce(); return; }
+  me.aim = null; me.ground = s; me.landed = t; me.flip = 0;
   if (me.stomp) {
     me.stomp = 0; burst(me.x, me.y + 0.3, me.z, 18); Audio3.play('bop');
     foes.forEach(function (f) { if (!f.dead && Math.hypot(f.x - me.x, f.z - me.z) < 4.5 && Math.abs(f.y - me.y) < 3) hit(f, 2); });
@@ -430,6 +430,39 @@ function popBubble(force) {
   me.y = Math.max(me.y, level.h(me.x, me.z));
   safe.length = Math.max(1, safe.indexOf(b.to) + 1);
   burst(me.x, me.y + 1.5, me.z, 16); Audio3.play('pop'); Audio3.yell('pop');
+}
+
+// invisible handrails: walking never takes her off somewhere high, or off a step into water.
+// Jumping still does.
+function drops(x, z) {
+  var f = floorAt(x, z, me.y);
+  return me.y - f > 2.25 || (level.water !== undefined && f < level.water);
+}
+function rail(x, z) {
+  if (!drops(me.x, me.z) || drops(x, z)) return;
+  var mx = me.x - x, mz = me.z - z, turns = [0.7, -0.7, 1.3, -1.3];
+  for (var i = 0; i < turns.length; i++) {  // slide along the rail
+    var c = Math.cos(turns[i]), s = Math.sin(turns[i]), k = Math.cos(turns[i]), nx = x + (mx * c - mz * s) * k, nz = z + (mx * s + mz * c) * k;
+    if (!drops(nx, nz) && fits(nx, nz, me.y, 0.75)) { me.x = nx; me.z = nz; return; }
+  }
+  me.x = x; me.z = z;
+}
+// a trampoline sends her to the nearest star it can reach
+function aimBounce() {
+  var best = null, far = 24;
+  stars.forEach(function (st) {
+    var d = Math.hypot(st.x - me.x, st.z - me.z), up = st.y - me.y;
+    if (!st.found && d < far && up > 0 && up < 24) { far = d; best = st; }
+  });
+  me.aim = best;
+  if (best) me.vy = Math.max(23, Math.sqrt(2 * (level.gravity || GRAVITY) * (best.y - me.y + 4)));
+}
+function steer(dt) {
+  var st = me.aim;
+  if (stars.indexOf(st) < 0 || me.bubble) { me.aim = null; return; }
+  if (me.y < st.y - 1.5 && me.vy > 0) { me.vx *= 0.8; me.vz *= 0.8; return; }  // up first, then across
+  var dx = st.x - me.x, dz = st.z - me.z, d = Math.hypot(dx, dz), sp = Math.min(30, d * 6);
+  me.vx = d ? dx / d * sp : 0; me.vz = d ? dz / d * sp : 0;
 }
 
 function walkAbout(dt, s) {
@@ -467,13 +500,17 @@ function walkAbout(dt, s) {
     if (!me.sliding) Audio3.yell('jump3');
   }
   me.sliding = !!slide; if (!slide && me.ground) me.slideV = 0;
+  var fromX = me.x, fromZ = me.z;
   walk(me, me.x + me.vx * dt, me.z + me.vz * dt, me.ground ? 0.75 : 0.45);
   walls(me, 0.6, 3);
+  if (me.ground && me.ground !== TERRAIN && !me.ground.bounce && !me.stomp) rail(fromX, fromZ);
   if (me.ground) {
     var under = null, g = level.h(me.x, me.z);
     if (me.ground !== TERRAIN && over(me.ground, me.x, me.z, 0.35)) under = me.ground;
     level.solids.forEach(function (o) { if (over(o, me.x, me.z, under ? 0.1 : 0.35) && o.y - me.y < 0.55 && o.y - me.y > (under ? 0.01 : -0.55)) under = o; });
     if (!under && g - me.y > -0.85 && g - me.y < 0.8) under = TERRAIN;
+    // walking down stairs: step straight onto the one below
+    if (!under && me.ground !== TERRAIN) level.solids.forEach(function (o) { if (!o.bounce && me.y - o.y > 0 && me.y - o.y <= 2.2 && (!under || o.y > under.y) && over(o, me.x, me.z, 0.3)) under = o; });
     if (under && under.bounce && under !== me.ground) { me.vy = -1; land(under); }
     else { me.ground = under; if (under) me.y = under === TERRAIN ? g : under.y; }
   }
@@ -483,6 +520,7 @@ function walkAbout(dt, s) {
   else if (me.buffer > 0 && (me.ground || t - me.lastGround < 0.16)) jump();
   if (!me.ground) {
     if (me.stomp > 0.01) return;  // hang for a moment before stomping down
+    if (me.aim) steer(dt);
     me.vy = me.stomp ? -30 : inWater ? Math.max(-3.5, me.vy - 9 * dt) : Math.max(-26, me.vy - (level.gravity || GRAVITY) * dt);
     var ny = me.y + me.vy * dt;
     if (me.vy <= 0) {

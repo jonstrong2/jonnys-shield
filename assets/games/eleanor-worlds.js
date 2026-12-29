@@ -36,7 +36,9 @@ function bigWorld(id, height, paths) {
   L.rooms = []; L.spots = [];
   // a solid thing standing on the ground; it is drawn by the world's own scenery
   L.block = function (x, z, w, d, high, o) { var base = height(x, z), s = L.box(x, base + high, z, w, d, o || {}); s.h = high + 1; s.skin = true; return s; };
-  L.step = function (x, y, z, w, d, color, o) { var s = L.box(x, y, z, w, d, o || {}); s.h = 0.6; s.color = color; return s; };
+  L.step = function (x, y, z, w, d, color, o) {
+    if (o && o.round && w < 4.8 && d < 4.8) w = d = 4.8;  // round steps are big enough to land on
+    var s = L.box(x, y, z, w, d, o || {}); s.h = 0.6; s.color = color; return s; };
   // steps winding up round a tower
   L.stairs = function (x, z, r, from, count, turn, rise, colors) {
     for (var i = 0; i < count; i++) { var a = turn + i * 2.8 / r; L.step(x + Math.cos(a) * r, from + (i + 1) * rise, z + Math.sin(a) * r, 3.4, 3.4, colors[i % colors.length], {round: true}); }
