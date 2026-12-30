@@ -42,12 +42,8 @@ public class MainActivity extends Activity {
         {"eleanor", "\uD83C\uDF80\nEleanor\u2019s Crib Life Adventure", "ks"},
         {"elsie", "\uD83C\uDF08\nElsie\u2019s Number Blocks", "ks"},
         {"reggie", "\uD83E\uDD9D\nReggie Raccoon 64", "s"},
-        {"drift", "\uD83C\uDFCE\nNeon Drift", "ms"},
-        {"pairs", "\uD83C\uDCCF\nMemory Match", "ks"},
-        {"snake", "\uD83D\uDC0D\nSnake", "s"},
-        {"merge", "\uD83D\uDD22\nNumber Merge", "s"},
-        {"bricks", "\uD83E\uDDF1\nBrick Breaker", "s"},
-        {"dodge", "\u2604\nDodge", "s"}};
+        {"blocks", "\uD83E\uDDE9\nElsie\u2019s Block Adventure", "ks"},
+        {"drift", "\uD83C\uDFCE\nNeon Drift", "ms"}};
     private static final String[][] FILTERS = {{"", "All"}, {"k", "Kids"}, {"m", "Multiplayer"},
         {"s", "Single player"}, {"r", "Recently played"}};
     private String filter = "";
@@ -552,9 +548,8 @@ public class MainActivity extends Activity {
         prefs.edit().putString("recent", TextUtils.join(",", r)).apply();
         focusPkg = "game" + id;
         if (id.equals("drift")) open(new Intent(this, ArcadeActivity.class));
-        else if (id.equals("eleanor") || id.equals("elsie")) open(new Intent(this, ArcadeActivity.class).putExtra("game", id));
+        else if (id.equals("eleanor") || id.equals("elsie") || id.equals("blocks")) open(new Intent(this, ArcadeActivity.class).putExtra("game", id));
         else if (id.equals("reggie")) open(web("pad").putExtra("url", "https://jonstrong2.github.io/reggie-raccoon/"));
-        else open(web("game").putExtra("url", WebActivity.GAMES + id + ".html"));
     }
 
     /** The sort bar above the games. */
