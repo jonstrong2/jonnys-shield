@@ -5,6 +5,7 @@ import android.content.Intent;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
+import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.WindowManager;
 import android.webkit.*;
@@ -14,7 +15,7 @@ import android.widget.Toast;
 public class WebActivity extends Activity {
     static final String GAMES = "file:///android_asset/games/";
     private WebView web;
-    private String mode;  // "web", "game" or "player"
+    private String mode;  // "web", "game", "player" or "pad" (a web game played with a controller)
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -33,6 +34,10 @@ public class WebActivity extends Activity {
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView v, String url) {
                 return !url.startsWith("https://");  // stay on ordinary web pages
+            }
+            @Override public void onPageFinished(WebView v, String page) {
+                // already full screen here, so the game's own button for it is just clutter
+                if ("pad".equals(mode)) v.evaluateJavascript("var f=document.getElementById('full');f&&(f.style.display='none')", null);
             }
             @Override public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
                 if (r.isForMainFrame()) Toast.makeText(WebActivity.this, "Couldn't load the page", Toast.LENGTH_LONG).show();
@@ -83,6 +88,11 @@ public class WebActivity extends Activity {
 
     @Override public boolean dispatchKeyEvent(KeyEvent e) {
         int code = e.getKeyCode();
+        // a controller belongs to the game: its B must not turn into Back and close it
+        if ("pad".equals(mode) && (e.getSource() & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD) {
+            super.dispatchKeyEvent(e);
+            return true;
+        }
         if (code == KeyEvent.KEYCODE_BACK) {
             if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() > 0) finish();  // hold to leave
             if (e.getAction() == KeyEvent.ACTION_UP) {
@@ -91,7 +101,7 @@ public class WebActivity extends Activity {
             return true;
         }
         String k = name(code);
-        if (k != null && !"web".equals(mode)) {
+        if (k != null && !"web".equals(mode) && !"pad".equals(mode)) {
             // up and down in the player also change track, since the Shield remote has no next button
             if ("player".equals(mode) && k.equals("up")) k = "next";
             if ("player".equals(mode) && k.equals("down")) k = "prev";
