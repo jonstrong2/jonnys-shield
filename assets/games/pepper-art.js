@@ -57,6 +57,20 @@ function strip(key, theme, near) {
           for (k = 0; k < 16; k++) round(x - 50 + r() * 100, h - tall - 60 + r() * 80, 2.5, theme.leaf[2]);
           if (kind === 'apples') for (k = 0; k < 7; k++) round(x - 36 + r() * 72, h - tall - 40 + r() * 60, 6, '#e8232f'); }
       }, i * w / 9 + 30);
+    } else if (kind === 'palms') {
+      for (i = 0; i < 6; i++) wrap(function (x) {
+        var tall = 110 + (i * 41) % 70, lean = (i % 2 ? 1 : -1) * 22;
+        g.strokeStyle = '#a8703a'; g.lineWidth = 16; g.lineCap = 'round'; g.beginPath(); g.moveTo(x, h); g.quadraticCurveTo(x, h - tall / 2, x + lean, h - tall); g.stroke();
+        for (var k = 0; k < 6; k++) { var an = k * 1.047 + 0.3; g.fillStyle = theme.leaf[k % 2]; g.beginPath(); g.ellipse(x + lean + Math.cos(an) * 36, h - tall + Math.sin(an) * 16 + 4, 42, 11, an * 0.5 - 1.2 + (Math.cos(an) > 0 ? 1.5 : 0.9), 0, 6.283); g.fill(); }
+        round(x + lean - 7, h - tall + 9, 8, '#7a4a22'); round(x + lean + 9, h - tall + 11, 8, '#7a4a22');
+      }, i * w / 6 + 60);
+    } else if (kind === 'lollies') {
+      for (i = 0; i < 9; i++) wrap(function (x) {
+        var tall = 70 + (i * 53) % 90, col = theme.leaf[i % 3];
+        g.fillStyle = '#ffffff'; g.fillRect(x - 6, h - tall, 12, tall);
+        round(x, h - tall, 40, col); g.strokeStyle = '#ffffffcc'; g.lineWidth = 9; g.beginPath();
+        for (var k = 0; k < 40; k++) { var an = k * 0.42, rr = k * 0.95; g[k ? 'lineTo' : 'moveTo'](x + Math.cos(an) * rr, h - tall + Math.sin(an) * rr); } g.stroke();
+      }, i * w / 9 + 20);
     } else if (kind === 'houses') {
       for (i = 0; i < 8; i++) wrap(function (x) {
         var bw = 90 + (i * 31) % 40, bh = 80 + (i * 47) % 90, col = theme.leaf[i % theme.leaf.length];

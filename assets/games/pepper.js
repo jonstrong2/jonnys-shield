@@ -1,5 +1,5 @@
-// Pepper Pig: eight side-on levels of apples, silly creatures and a bubble gun.
-var LEVELS = 8, GRAV = 30, JUMP = 14.2, SPEED = 7.5, WAIT = 6;
+// Pepper Pig: twelve side-on levels of apples, silly creatures and a bubble gun.
+var LEVELS = 12, GRAV = 30, JUMP = 14.2, SPEED = 7.5, WAIT = 6;
 var view = document.getElementById('gl'), hud = document.getElementById('hud'), c = hud.getContext('2d'), W = 1280, H = 720;
 hud.width = W; hud.height = H;
 var renderer = new T.WebGLRenderer({canvas: view, antialias: true, powerPreference: 'high-performance'});
@@ -98,6 +98,7 @@ function makeFoe(kind) {
   else if (kind === 'ball') { add(g, BALL, painted('beachball', ['stripes', '#ff595e', '#ffffff']), 0, 0.65, 0, 0.65); eyes(0.85, 0.55, 0.17); [-0.3, 0.3].forEach(function (x) { add(g, LOW, '#2b2140', x, 0.08, 0.1, 0.2, 0.1, 0.28); }); }
   else if (kind === 'snowman') { var snow = painted('snowball', ['speckle', '#ffffff', '#dcecff', '#c4dcff']); add(g, BALL, snow, 0, 0.45, 0, 0.6); add(g, BALL, snow, 0, 1.2, 0, 0.42); eyes(1.3, 0.34, 0.11); add(g, CONE, '#ff924c', 0, 1.15, 0.55, 0.09, 0.35, 0.09).rotation.x = Math.PI / 2; add(g, CYL, '#2b2140', 0, 1.65, 0, 0.26, 0.3, 0.26); }
   else if (kind === 'bat') { add(g, BALL, '#8a5ad0', 0, 1.1, 0, 0.5); eyes(1.2, 0.42, 0.17); parts = [-0.8, 0.8].map(function (x) { return add(g, BALL, '#6a3fb0', x, 1.15, 0, 0.6, 0.3, 0.08); }); [-0.25, 0.25].forEach(function (x) { add(g, CONE, '#8a5ad0', x, 1.65, 0, 0.14, 0.32, 0.1); }); }
+  else if (kind === 'crab') { var shell = painted('crabshell', ['speckle', '#ff6a4a', '#d8462e', '#ff9a80']); add(g, BALL, shell, 0, 0.5, 0, 0.7, 0.4, 0.5); eyes(1.05, 0.2, 0.16); [-0.2, 0.2].forEach(function (x) { add(g, CYL, '#d8462e', x, 0.85, 0.2, 0.05, 0.35, 0.05); }); parts = [-0.95, 0.95].map(function (x) { return add(g, BALL, shell, x, 0.75, 0.1, 0.28, 0.24, 0.16); }); [-0.55, -0.25, 0.25, 0.55].forEach(function (x) { add(g, CYL, '#d8462e', x, 0.12, 0.15, 0.06, 0.3, 0.06); }); }
   else { add(g, BALL, painted('alienskin', ['speckle', '#7ee0c3', '#4ab89a', '#b0f4de']), 0, 0.7, 0, 0.55, 0.65, 0.5); add(g, LOW, '#ffffff', 0, 0.95, 0.42, 0.28); add(g, LOW, '#14183a', 0, 0.95, 0.66, 0.13); add(g, CYL, '#7ee0c3', 0, 1.45, 0, 0.04, 0.4, 0.04); add(g, LOW, '#ff6fb5', 0, 1.72, 0, 0.14); }
   g.userData.parts = parts;
   return g;
@@ -112,6 +113,10 @@ function deco(kind, x, y) {
   else if (kind === 'lamp') { add(g, CYL, '#3a4050', 0, 1.6, 0, 0.1, 3.2, 0.1); add(g, BALL, new T.MeshBasicMaterial({color: '#fff3a0'}), 0, 3.3, 0, 0.35); }
   else if (kind === 'snowpile') { add(g, BALL, '#ffffff', 0, 0.1, 0, 1, 0.55, 0.7); add(g, BALL, '#eef6ff', 0.7, 0.05, 0, 0.6, 0.4, 0.5); }
   else if (kind === 'crystal') [['#7ff0ff', 0, 1.8], ['#ff8ae0', 0.55, 1.1], ['#fff38a', -0.5, 0.9]].forEach(function (p) { add(g, CONE, new T.MeshBasicMaterial({color: p[0], transparent: true, opacity: 0.85}), p[1], p[2] / 2, 0, 0.28, p[2], 0.28).rotation.z = -p[1] * 0.4; });
+  else if (kind === 'umbrella') { add(g, CYL, '#ffffff', 0, 1.1, 0, 0.06, 2.2, 0.06); add(g, CONE, painted('parasol', ['stripes', '#ff595e', '#ffffff']), 0, 2.35, 0, 1.3, 0.75, 1.3); add(g, BALL, '#ffd23f', 1, 0.25, 0.2, 0.28); }
+  else if (kind === 'lolly') { add(g, CYL, '#ffffff', 0, 0.9, 0, 0.08, 1.8, 0.08); add(g, CYL, painted('lolly', ['stripes', '#ff4fa3', '#fff3b0']), 0, 2.2, 0, 0.75, 0.2, 0.75).rotation.x = Math.PI / 2; }
+  else if (kind === 'pumpkin') { add(g, BALL, painted('pumpkin', ['stripes', '#ff8c1a', '#e8700a']), 0, 0.45, 0, 0.7, 0.55, 0.6); add(g, CYL, '#4a7a2a', 0, 1.05, 0, 0.1, 0.3, 0.1); }
+  else if (kind === 'balloons') [['#ff595e', -0.4, 2.2], ['#4cc9f0', 0.45, 2.6], ['#ffd23f', 0.1, 3.1]].forEach(function (p) { add(g, CYL, '#ffffff', p[1] / 2, p[2] / 2, 0, 0.02, p[2], 0.02).rotation.z = -p[1] / p[2]; add(g, BALL, p[0], p[1], p[2], 0.45, 0.55, 0.45); });
   else { add(g, CYL, '#d6d8e8', 0, 1.1, 0, 0.06, 2.2, 0.06); add(g, BOX, '#e8232f', 0.55, 1.9, 0, 1.05, 0.65, 0.06); }
   return g;
 }
@@ -177,7 +182,7 @@ function input(id, control, value) {
   if (control === 'x' || control === 'y') {
     var dir = value > 0.55 ? 1 : value < -0.55 ? -1 : 0, key = control + 'Dir';
     if (dir && p[key] !== dir) {
-      if (screen === 'pick') { pick = Math.max(1, Math.min(unlocked(), pick + (control === 'x' ? dir : dir * 4))); note(9, 0, 0.1, 'sine'); }
+      if (screen === 'pick') { pick = Math.max(1, Math.min(unlocked(), pick + (control === 'x' ? dir : dir * 6))); note(9, 0, 0.1, 'sine'); }
       if (paused && control === 'y') { row = (row + dir + 3) % 3; note(9, 0, 0.1, 'sine'); }
     }
     p[key] = dir; return;
@@ -239,21 +244,33 @@ function fall() {
   banner = null; say('Pop the bubble!');
 }
 function popBubble() {
-  var b = me.bubble; if (!b || b.k < 0.7 || (b.home && b.k < 1)) return;
+  var b = me.bubble; if (!b || (!b.home && b.k < 0.7)) return;
   scene.remove(b.mesh); b.mesh.material.dispose(); me.bubble = null;
   if (!b.home) me.x = me.safeSpot.x;
+  else {  // popped on the way back: drop onto the ground under her, or the nearest bit behind
+    var g = behind(me.x);
+    me.x = Math.max(g.x0 + 1, Math.min(g.x1 - 1, me.x)); me.y = Math.max(me.y, g.y + 0.3); me.safeSpot = {x: me.x, y: g.y};
+  }
   me.vy = 0; me.safe = 1.5; burst(me.x, me.y + 1.2, '#dff8ff', 14); note(16, 0, 0.1, 'square', 0.12);
 }
+// the last piece of ground that starts at or before x
+function behind(x) { var best = L.ground[0]; L.ground.forEach(function (g) { if (g.x0 + 0.5 <= x) best = g; }); return best; }
 function float(dt) {
-  var b = me.bubble, to = b.home ? {x: 0, y: 0} : me.safeSpot;
-  b.k = Math.min(1, b.k + dt / (b.home ? 3 : 1.5));
-  var e = b.k * b.k * (3 - 2 * b.k), over = Math.max(b.y0, to.y) + 4;
-  me.x = b.x0 + (to.x - b.x0) * e;
-  me.y = e < 0.5 ? b.y0 + (over - b.y0) * e * 2 : over + (to.y + 1.5 - over) * (e * 2 - 1);
-  if (b.k >= 1) {
-    if (b.home) { me.safeSpot = {x: 0, y: 0}; popBubble(); me.y = 0.5; return; }
-    me.y += Math.sin(t * 4) * 0.2; b.wait -= dt;
-    if (b.wait <= 0) { b.home = true; b.x0 = me.x; b.y0 = me.y; b.k = 0; cheer('Back to the start!', 'Whee! Back to the start!'); }
+  var b = me.bubble, to = me.safeSpot;
+  if (b.home) {  // drifts back over the whole level, slowly enough to pop wherever she likes
+    b.k = Math.min(1, b.k + dt / b.time);
+    me.x = b.x0 * (1 - b.k);
+    me.y += (behind(me.x).y + 3 + Math.sin(t * 4) * 0.25 - me.y) * Math.min(1, 3 * dt);
+    if (b.k >= 1) { popBubble(); return; }
+  } else {
+    b.k = Math.min(1, b.k + dt / 1.5);
+    var e = b.k * b.k * (3 - 2 * b.k), over = Math.max(b.y0, to.y) + 4;
+    me.x = b.x0 + (to.x - b.x0) * e;
+    me.y = e < 0.5 ? b.y0 + (over - b.y0) * e * 2 : over + (to.y + 1.5 - over) * (e * 2 - 1);
+    if (b.k >= 1) {
+      me.y += Math.sin(t * 4) * 0.2; b.wait -= dt;
+      if (b.wait <= 0) { b.home = true; b.x0 = me.x; b.k = 0; b.time = Math.max(3, Math.min(14, me.x / 25)); cheer('Back we go!', 'Whee! Press A to hop out!'); }
+    }
   }
   b.mesh.position.set(me.x, me.y + 1.3, 0); b.mesh.scale.setScalar(1.85 + Math.sin(t * 6) * 0.06);
 }
@@ -346,12 +363,12 @@ function update(dt) {
   u.eyes.scale.y = (t % 3.5) < 0.12 ? 0.15 : 1; u.eyes.position.y = (t % 3.5) < 0.12 ? 0.14 : 0;
   u.tail.rotation.z = Math.sin(t * 5) * 0.3;
   hero.visible = me.safe <= 0 || !!me.bubble || Math.floor(t * 10) % 3 > 0;
-  frameView(Math.min(1, 4 * dt));
+  frameView(Math.min(1, (me.bubble && me.bubble.home ? 14 : 4) * dt));
 }
 
 // the camera walks along with her; the painted layers slide past behind
 function frameView(ease) {
-  var lookY = (me.bubble ? me.safeSpot.y : Math.max(me.y, me.safeSpot.y - 5)) + 2.2;
+  var lookY = (me.bubble && me.bubble.home ? me.y - 3 : me.bubble ? me.safeSpot.y : Math.max(me.y, me.safeSpot.y - 5)) + 2.2;
   camera.position.lerp(new T.Vector3(me.x + me.face * 2.5, lookY + 1.6, 16), ease);
   camera.lookAt(camera.position.x, camera.position.y - 1.6, 0);
   var cx = camera.position.x, cy = camera.position.y;
@@ -432,11 +449,11 @@ function drawHud() {
   if (screen === 'pick') {
     c.fillStyle = '#3a1f4acc'; c.fillRect(0, 0, W, H); text('Pick a level', W / 2, 90, 64, '#ffe135');
     for (var i = 1; i <= LEVELS; i++) {
-      var x = 140 + ((i - 1) % 4) * 255, y = 160 + Math.floor((i - 1) / 4) * 225, open = i <= unlocked(), sel = i === pick;
-      card(x - (sel ? 8 : 0), y - (sel ? 8 : 0), 235 + (sel ? 16 : 0), 200 + (sel ? 16 : 0), sel ? '#ffe135' : '#ffffff33', 30);
-      card(x + 8, y + 8, 219, 184, open ? THEMES[i - 1].sky[0] : '#8b8fa8', 24);
-      text(open ? i : '🔒', x + 117, y + 78, 84);
-      text(THEMES[i - 1].name, x + 117, y + 162, 23);
+      var x = 42 + ((i - 1) % 6) * 204, y = 160 + Math.floor((i - 1) / 6) * 225, open = i <= unlocked(), sel = i === pick;
+      card(x - (sel ? 8 : 0), y - (sel ? 8 : 0), 180 + (sel ? 16 : 0), 200 + (sel ? 16 : 0), sel ? '#ffe135' : '#ffffff33', 28);
+      card(x + 8, y + 8, 164, 184, open ? THEMES[i - 1].sky[0] : '#8b8fa8', 22);
+      text(open ? i : '🔒', x + 90, y + 78, 80);
+      text(THEMES[i - 1].name, x + 90, y + 162, 18);
     }
     text('Stick: choose    A: play', W / 2, 660, 28);
     return;
@@ -445,9 +462,9 @@ function drawHud() {
   card(W / 2 - 220, H - 34, 440, 16, '#ffffffaa', 8); card(W / 2 - 220, H - 34, 16 + 424 * Math.max(0, Math.min(1, me.x / L.end)), 16, '#ff8ab0', 8);
   if (banner && t - banner.at < 2.4) text('✨ ' + banner.text + ' ✨', W / 2, 150, 24 + 26 * Math.min(1, (t - banner.at) * 5), '#ffe135');
   var b = me.bubble;
-  if (b && !b.home && b.k >= 0.7) {
-    text('Press A to pop!', W / 2, 250 + Math.sin(t * 6) * 4, 48);
-    c.beginPath(); c.arc(W / 2, 320, 30, -1.571, -1.571 + 6.283 * Math.max(0, b.wait / WAIT)); c.lineWidth = 12; c.strokeStyle = '#7fd8ff'; c.stroke();
+  if (b && (b.home || b.k >= 0.7)) {
+    text('Press A to pop!', W / 2, 175 + Math.sin(t * 6) * 4, 48);
+    if (!b.home) c.beginPath(), c.arc(W / 2, 240, 30, -1.571, -1.571 + 6.283 * Math.max(0, b.wait / WAIT)), c.lineWidth = 12, c.strokeStyle = '#7fd8ff', c.stroke();
   }
   if (screen === 'done' && t - wonAt > 2.5) text(level < LEVELS ? 'Press A for the next level' : 'Press A to play again', W / 2, 620, 42);
   if (paused) {

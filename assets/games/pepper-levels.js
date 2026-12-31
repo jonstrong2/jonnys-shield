@@ -1,4 +1,4 @@
-// Eight levels, each written as a list of pieces laid left to right.
+// Twelve levels, each written as a list of pieces laid left to right.
 var THEMES = [
   {name: 'Muddy Garden', sky: ['#5fb8ff', '#d9f3ff'], far: 'hills', near: 'trees', hill: ['#9fe08a', '#5fbf5a', '#fff'], leaf: ['#3fae4f', '#2e9a46', '#8ee07a'],
     top: ['grass', '#5cc63f', '#3fa62e', '#86e05a', '#fff'], side: ['dirt', '#9a6236', '#7c4a26', '#b57a48'], plank: ['wood', '#d99a55', '#8a5a30'], foe: ['frog'], deco: 'flower'},
@@ -15,7 +15,15 @@ var THEMES = [
   {name: 'Crystal Cave', sky: ['#1d1640', '#4a2f72'], cave: true, far: 'cave', near: 'cave', hill: ['#3a2a66', '#2a1d52', '#fff'], leaf: ['#7ff0ff', '#ff8ae0', '#fff38a'],
     top: ['rock', '#7a5ab0', '#523a80', '#9a78d0'], side: ['rock', '#4a3570', '#2f2050', '#5f4590'], plank: ['stripes', '#7ff0ff', '#4aa8d8'], foe: ['bat', 'snail'], deco: 'crystal'},
   {name: 'Starry Moon', sky: ['#0b1030', '#3a3a7a'], stars: true, far: 'moon', near: 'moon', hill: ['#8a8fb0', '#6a6f90', '#fff'], leaf: ['#fff'],
-    top: ['speckle', '#d6d8e8', '#a8abc4', '#eef0ff'], side: ['rock', '#8a8fae', '#666b8a', '#a6abc8'], plank: ['stripes', '#ffd23f', '#e8232f'], grav: 19, foe: ['alien', 'bat'], deco: 'flag'}
+    top: ['speckle', '#d6d8e8', '#a8abc4', '#eef0ff'], side: ['rock', '#8a8fae', '#666b8a', '#a6abc8'], plank: ['stripes', '#ffd23f', '#e8232f'], grav: 19, foe: ['alien', 'bat'], deco: 'flag'},
+  {name: 'Sandy Beach', sky: ['#2fb4ff', '#d8f6ff'], far: 'dunes', near: 'palms', hill: ['#ffe6a8', '#f0c46a', '#fff'], leaf: ['#2fae5a', '#46c46a', '#fff'],
+    top: ['speckle', '#ffe08a', '#e8bc5a', '#fff0b8'], side: ['speckle', '#e0ac5c', '#c08c40', '#f0c478'], plank: ['wood', '#d99a55', '#8a5a30'], water: '#1fa8e8', foe: ['crab', 'ball'], deco: 'umbrella'},
+  {name: 'Candy Land', sky: ['#c89bff', '#ffe3f4'], far: 'hills', near: 'lollies', hill: ['#ffb8dc', '#ff8ac4', '#fff'], leaf: ['#ff4d6d', '#4cc9f0', '#8ac926'],
+    top: ['speckle', '#ff8fc7', '#ffffff', '#ffd23f'], side: ['stripes', '#a86040', '#c4794f'], plank: ['stripes', '#ffffff', '#ff4d6d'], water: '#c46ae0', foe: ['snail', 'alien', 'bee'], deco: 'lolly'},
+  {name: 'Autumn Woods', sky: ['#ff9a5a', '#ffe6b0'], far: 'hills', near: 'trees', hill: ['#d9963a', '#a8642a', '#f4c060'], leaf: ['#e8622a', '#c8401e', '#ffc23a'],
+    top: ['grass', '#c9932e', '#a86a1e', '#e8b94a', '#e8622a'], side: ['dirt', '#6e4326', '#52301a', '#8a5a34'], plank: ['wood', '#9a6232', '#5c3618'], foe: ['frog', 'bat', 'snail'], deco: 'pumpkin'},
+  {name: 'Party Castle', sky: ['#4a3fb0', '#ff9ad0'], stars: true, far: 'houses', near: 'lollies', hill: ['#8d6fd8', '#6a4fb8', '#fff'], leaf: ['#ffd23f', '#7ee0c3', '#ff6fb5'],
+    top: ['stripes', '#ffd23f', '#ffb020'], side: ['brick', '#9a7ae0', '#e8dcff', '#8564cc'], plank: ['stripes', '#7ee0c3', '#ffffff'], foe: ['ball', 'bee', 'crab', 'alien'], deco: 'balloons'}
 ];
 
 // flat(n)  hop(how many, gap)  up(steps)  down(steps)  high(n): platforms overhead  raft(n)  lift(rise)
@@ -28,7 +36,11 @@ var PLANS = [
   'flat20 foe lift5 flat18 foe hop3 flat12 raft12 flat14 boing3 flat14 foe down4 down4 flat12 mud high4 flat12 lift6 flat14 foe hop2 flat10 down3 down3 flat14 raft16 foe flat14 lift4 flat14 down4 flat20',
   'flat24 foe up2 flat14 up2 flat14 foe hop3 flat16 down4 flat20 foe high3 flat12 boing5 flat16 foe down3 down2 flat14 raft14 flat14 foe up3 flat14 hop4 flat18 down3 flat24',
   'flat20 foe down3 flat16 foe raft14 flat12 lift4 flat14 high5 flat10 foe hop4 flat12 boing4 flat16 foe down2 down3 flat14 swing16 flat12 foe up2 lift5 flat16 down4 down3 flat14 foe raft12 flat22',
-  'flat22 foe hop3 flat14 boing6 flat18 foe high5 flat12 raft16 flat12 foe up2 lift4 flat14 pits3 flat16 foe down4 down4 flat12 swing18 flat14 foe boing5 flat14 down3 hop4 flat14 foe high4 flat26'
+  'flat22 foe hop3 flat14 boing6 flat18 foe high5 flat12 raft16 flat12 foe up2 lift4 flat14 pits3 flat16 foe down4 down4 flat12 swing18 flat14 foe boing5 flat14 down3 hop4 flat14 foe high4 flat26',
+  'flat26 foe high3 flat14 raft14 flat14 foe hop3 flat12 swing14 flat16 foe up2 flat14 boing3 flat16 foe down3 down2 flat12 raft18 flat14 foe pits3 flat16 mud flat14 raft12 flat24',
+  'flat22 foe boing4 flat16 foe high5 flat12 pits3 flat14 foe boing5 flat16 lift-4 flat14 foe swing14 flat12 hop4 flat14 foe boing4 flat18 down4 down4 flat14 foe high3 flat12 lift-3 flat24',
+  'flat24 foe up3 flat14 foe mud hop2 flat16 down3 flat12 swing16 flat14 foe up2 flat12 up2 flat14 foe hop4 flat16 lift-4 flat14 foe mud flat12 boing4 flat16 foe high4 down3 flat14 raft14 flat24',
+  'flat22 foe boing5 flat16 foe raft14 flat12 lift5 flat14 foe high5 flat10 swing18 flat14 foe pits4 flat12 down4 down4 flat16 foe boing6 flat18 foe hop4 flat12 lift-4 flat14 raft16 flat14 foe high4 up3 flat14 boing3 flat30'
 ];
 
 function makeLevel(n) {
