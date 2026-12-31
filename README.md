@@ -21,7 +21,7 @@ Sort the Games screen with the bar at the top: All, Kids, Multiplayer, Single pl
 
 **Neon Drift** is an original hover racer for one or two players: three tracks, rivals, a time trial with a ghost, electric rails, a healing lane, speed pads and boost. Play with the Shield remote, gamepads, or phones that scan the code on its menu. Start or Play/Pause pauses; Back pauses, then leaves from the pause screen.
 
-Eleanor’s Crib Life Adventure, Elsie’s Number Blocks and Block Adventure, Reggie Raccoon 64 and Neon Drift. In the kids’ games, hold **Back** to leave.
+Eleanor’s Crib Life Adventure, Elsie’s Number Blocks and Block Adventure, Pepper Pig, Reggie Raccoon 64 and Neon Drift. In the kids’ games, hold **Back** to leave.
 
 ## Make it always on
 Open the app, choose **Customize > Advanced > Always-on service**, then turn on **Jonny's Shield: always on**.
