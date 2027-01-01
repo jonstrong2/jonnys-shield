@@ -63,32 +63,39 @@ function music(song) {
 }
 
 // ---------- your own songs ----------
-// Anything in the songs folder is picked up when the app is built. Names starting "lava" are the
-// floor-is-lava alarm, names starting "boss" are for the boss, everything else plays in the rooms.
-var jukeEl = null, songName = '', songDecks = {};
-function songsFor(kind) {
-  return (window.TUNES || []).filter(function (n) { return kind === 'lava' ? /^lava/i.test(n) : kind === 'boss' ? /^boss/i.test(n) : !/^(lava|boss)/i.test(n); });
-}
-// starts one and gives back its name, or nothing if there is none of that kind
-function jukebox(kind) {
+// The start of a file's name in the songs folder says where it plays: action, calm, lava or boss.
+// Each kind keeps its own player, so the action song can stop when a room is cleared and carry on after.
+var LEVEL = {action: 0.6, calm: 0.5, lava: 0.85, boss: 0.65}, tracks = {};
+function songsFor(kind) { return (window.TUNES || []).filter(function (n) { return n.toLowerCase().indexOf(kind) === 0; }); }
+Object.keys(LEVEL).forEach(function (kind) {
   var list = songsFor(kind);
-  if (!list.length && kind === 'boss') { kind = 'room'; list = songsFor(kind); }
-  if (!list.length) return '';
-  var deck = songDecks[kind];
-  if (!deck || !deck.length) {
-    deck = songDecks[kind] = list.slice().sort(function () { return Math.random() - 0.5; });
-    if (deck.length > 1 && deck[0] === songName) deck.push(deck.shift());
-  }
-  songName = deck.shift();
-  if (!jukeEl) jukeEl = new Audio();
-  jukeEl.src = 'songs/' + encodeURIComponent(songName); jukeEl.loop = kind !== 'lava'; jukeEl.volume = kind === 'lava' ? 1 : 0.7;
-  songPlay();
-  return songName;
+  if (!list.length) return;
+  list.sort(function () { return Math.random() - 0.5; });
+  var el = new Audio(), tr = tracks[kind] = {el: el, list: list, at: 0, broken: false};
+  el.preload = 'auto'; el.volume = 0; el.loop = kind === 'calm' || kind === 'boss' || (kind === 'action' && list.length === 1);
+  el.addEventListener('error', function () { tr.broken = true; });
+  el.addEventListener('ended', function () { if (kind !== 'action') return; tr.at = (tr.at + 1) % list.length; el.src = 'songs/' + encodeURIComponent(list[tr.at]); });
+  el.src = 'songs/' + encodeURIComponent(list[0]);
+});
+function hasSong(kind) { return !!tracks[kind] && !tracks[kind].broken; }
+function songsReady() { return Object.keys(tracks).every(function (k) { return tracks[k].broken || tracks[k].el.readyState >= 3; }); }
+function songName(kind) { return tracks[kind] ? tracks[kind].list[tracks[kind].at] : ''; }
+// called on the very first press, which some browsers insist on before they will play anything
+function unlockSongs() {
+  audio();
+  Object.keys(tracks).forEach(function (k) { var el = tracks[k].el, q = el.play(); if (q && q.then) q.then(function () { if (el.volume === 0) { el.pause(); el.currentTime = 0; } }, function () {}); });
 }
-function songPlay() { var q = jukeEl.play(); if (q && q.catch) q.catch(function () {}); }
-function songHold(hold) {
-  if (!jukeEl || !songName) return;
-  if (hold) { if (!jukeEl.paused) jukeEl.pause(); } else if (jukeEl.paused && !jukeEl.ended) songPlay();
+function restartSong(kind) { var tr = tracks[kind]; if (!tr) return; try { tr.el.currentTime = 0; } catch (e) {} tr.el.volume = LEVEL[kind]; }
+function songTime(kind) { return tracks[kind] ? tracks[kind].el.currentTime : 0; }
+// fades toward the one that should be playing; returns false if there is no song for it
+function mixSongs(want, dt, quieter) {
+  Object.keys(tracks).forEach(function (kind) {
+    var el = tracks[kind].el, on = kind === want, goal = on ? LEVEL[kind] * (quieter ? 0.6 : 1) : 0, step = dt * 1.4;
+    el.volume = Math.max(0, Math.min(1, el.volume + Math.max(-step, Math.min(step, goal - el.volume))));
+    if (on && el.paused && !el.ended) { var q = el.play(); if (q && q.catch) q.catch(function () {}); }
+    else if (on && el.ended && kind === 'action') { var r = el.play(); if (r && r.catch) r.catch(function () {}); }
+    else if (!on && el.volume < 0.01 && !el.paused) el.pause();
+  });
+  return hasSong(want);
 }
-function songLength() { return jukeEl && isFinite(jukeEl.duration) ? jukeEl.duration : 0; }
-function songTime() { return jukeEl ? jukeEl.currentTime : 0; }
+function songHold() { Object.keys(tracks).forEach(function (k) { if (!tracks[k].el.paused) tracks[k].el.pause(); }); }

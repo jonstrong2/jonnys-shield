@@ -1,6 +1,6 @@
-Put Kids Pop Demon Slayers songs in this folder (.mp3, .m4a, .ogg or .wav), then rebuild the app.
+Kids Pop Demon Slayers songs (.mp3, .m4a, .ogg or .wav). The start of the name says where one plays. Rebuild the app after changing them.
 
-lava....mp3        the floor-is-lava alarm (10 seconds)
-lava-count....mp3  an alarm that counts down by itself; the floor flips when it ends
-boss....mp3        the boss fight
-anything else      plays in the rooms, picked at random
+action-....  while fighting. Pauses when a room is cleared and carries on after; when one ends, another starts
+calm-....    menus and cleared rooms
+lava-....    the floor-is-lava alarm. The floor flips exactly 10 seconds in
+boss-....    the boss fight, from the start every time

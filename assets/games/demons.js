@@ -18,12 +18,14 @@ function aim(dt) {
 }
 
 var STAGES = 6, RANGE = 3, TALK = 2.5;
-var scene, venue, venueAt = 0, t = 0, screen = 'title', paused = false, pausePick = 0, players = [], demons = [], shots = [], bits = [], fans = [],
+var scene, venue, venueAt = 0, t = 0, screen = 'load', paused = false, pausePick = 0, players = [], demons = [], shots = [], bits = [], fans = [],
   boss = null, stage = 1, tour = 1, meter = 0, gifts = [], giftPick = 1, giftOwner = 0, screenAt = 0, banner = null, inviteImage = null, order = [], chorusAt = -9;
 var saved = {tours: 0};
 try { saved = JSON.parse(localStorage.getItem('demons-save')) || saved; } catch (e) {}
 function keep() { try { localStorage.setItem('demons-save', JSON.stringify(saved)); } catch (e) {} }
+var saidAt = -9;
 function say(text) {
+  saidAt = t;
   if (window.TV) TV.say(text);
   else if (window.speechSynthesis) { speechSynthesis.cancel(); speechSynthesis.speak(new SpeechSynthesisUtterance(text)); }
 }
@@ -86,7 +88,7 @@ function startStage() {
   pads = venue.userData.pads || [];
   // 'wait' until the alarm, 'count' for the scramble, 'hot' while the floor is lava, 'done' after
   lava = {state: stage === lavaStage && stage < STAGES ? 'wait' : 'done', at: t + rand(8, 16), left: 10, said: 0, mesh: null};
-  jukebox(stage === STAGES ? 'boss' : 'room');
+  if (stage === STAGES) restartSong('boss');
   players.forEach(function (p, i) {
     p.x = players.length > 1 ? (i ? 2 : -2) : 0; p.z = 4.5; p.face = Math.PI; p.dir = {x: 0, y: -1}; p.swing = null; p.combo = 0; p.yaw = Math.PI; p.vx = p.vz = 0; p.cool = 0; p.safe = 2; p.bubble = 0; p.spinAt = -9; p.spinReady = 0;
     p.hp = Math.max(p.hp, maxHearts(p) - 1); p.shield = !!p.gift.shield;
@@ -123,6 +125,7 @@ function spawn(kind, x, z, delay) {
 }
 
 // ---------- fighting ----------
+var ARC = new T.TorusGeometry(0.55, 0.1, 4, 14, Math.PI), GEM = new T.OctahedronGeometry(1);
 function burst(x, y, z, color, n) {
   for (var i = 0; i < n; i++) {
     var m = add(scene, BOX, glow(color || ['#ff4fa3', '#ffd23f', '#4cc9f0', '#7bdc4a'][i % 4]), x, y, z, 0.18);
@@ -197,13 +200,13 @@ function swingStep(p) {
   if (k >= 1) p.swing = null;
 }
 function noteShot(p, x, z, dx, dz, size, dmg) {
-  var m = new T.Group(), arc = add(m, new T.TorusGeometry(0.55, 0.1, 4, 14, Math.PI), glow(SINGERS[p.who].blade), 0, 0, 0, 1);
+  var m = new T.Group(), arc = add(m, ARC, glow(SINGERS[p.who].blade), 0, 0, 0, 1);
   arc.rotation.x = Math.PI / 2; m.rotation.y = Math.atan2(dx, dz); m.scale.setScalar(size); m.position.set(x, 1.3, z); scene.add(m);
   shots.push({m: m, x: x, z: z, vx: dx * 15, vz: dz * 15, r: 0.5 * size, dmg: dmg, life: 0.7, foe: false, pierce: false, hit: []});
 }
 function foeShot(x, z, dx, dz, speed, color) {
-  var m = add(scene, new T.OctahedronGeometry(1), glow(color), x, 1.2, z, 0.38);
-  add(m, new T.OctahedronGeometry(1), glow('#ffffff'), 0, 0, 0, 0.55);
+  var m = add(scene, GEM, glow(color), x, 1.2, z, 0.38);
+  add(m, GEM, glow('#ffffff'), 0, 0, 0, 0.55);
   add(m, RING, glow(color, 0.5), 0, 0, 0, 1.3).rotation.x = Math.PI / 2;
   shots.push({m: m, x: x, z: z, vx: dx * speed, vz: dz * speed, r: 0.3, life: 6, foe: true});
 }
@@ -274,23 +277,23 @@ function toPad(p) {
   if (best) { p.x = best.x; p.z = best.z; }
 }
 function lavaAlarm() {
-  lava.state = 'count'; lava.left = 10; lava.said = 99;
-  lava.song = jukebox('lava');
-  // a song with its own countdown (its name has "count" in it) runs its full length and nobody talks over it
-  lava.counted = !!lava.song && /count/i.test(lava.song);
-  if (!lava.song) say('Uh oh!');
+  lava.state = 'count'; lava.left = 10; lava.said = 99; lava.clock = 0;
+  lava.song = hasSong('lava');
+  if (lava.song) restartSong('lava'); else say('Uh oh!');
 }
 function lavaStep(dt) {
   if (lava.state === 'wait') { if (t >= lava.at) lavaAlarm(); return; }
   if (lava.state === 'count') {
-    var len = lava.counted ? songLength() : 0;
-    if (len) lava.left = len - songTime(); else lava.left -= dt;
+    // the floor follows the song: it flips ten seconds in. Without a song the numbers are said aloud instead.
+    lava.clock += dt;
+    var at = lava.song ? songTime('lava') : 0;
+    lava.left = lava.clock > 13 ? 0 : 10 - (at > 0 ? at : lava.clock);
     var n = Math.ceil(lava.left);
-    if (n >= 1 && n <= 10 && n < lava.said) { lava.said = n; if (!lava.counted) say(String(n)); if (!lava.song) sfx('alarm'); }
+    if (!lava.song && n >= 1 && n <= 10 && n < lava.said) { lava.said = n; say(String(n)); sfx('alarm'); }
     if (lava.left <= 0) lavaFlip();
   } else if (lava.state === 'hot') {
     lava.left -= dt;
-    if (lava.left <= 0) { lava.state = 'done'; scene.remove(lava.mesh); cheer('Phew! All clear!'); sfx('gift'); jukebox('room'); }
+    if (lava.left <= 0) { lava.state = 'done'; scene.remove(lava.mesh); cheer('Phew! All clear!'); sfx('gift'); }
   }
 }
 function lavaFlip() {
@@ -446,6 +449,7 @@ function openOutfits() { return Math.min(OUTFITS.length, 1 + saved.tours); }
 // ---------- buttons ----------
 function press(id, k) {
   var p = playerOf(id);
+  if (screen === 'load') { if (loaded && (k === 'a' || k === 'start')) { unlockSongs(); sfx('gift'); screen = 'title'; screenAt = t; } return; }
   if (paused) {
     if (k === 'up' || k === 'down') { pausePick = 1 - pausePick; sfx('move'); }
     else if (k === 'a') { if (pausePick) quit(); else paused = false; }
@@ -487,7 +491,7 @@ function addLate(id) {
   p.input = inputs[id]; p.who = (taken + 1) % 3; p.gift = JSON.parse(JSON.stringify(players[0].gift)); p.hp = maxHearts(p);
   startStage();
 }
-function quit() { songHold(true); if (window.TV && TV.quit) TV.quit(); else { paused = false; screen = 'title'; } }
+function quit() { songHold(); if (window.TV && TV.quit) TV.quit(); else { paused = false; screen = 'title'; } }
 
 // called by the Shield app and by phones
 function input(id, k, v) {
@@ -508,7 +512,7 @@ function leave(id) {
   } else { p.input = padInput(); if (screen === 'play') paused = true; }
 }
 function back() { if (paused) { paused = false; return 'stay'; } if (screen === 'play' || screen === 'gift') { paused = true; pausePick = 0; return 'stay'; } return 'stay'; }
-function freeze() { if (screen === 'play') paused = true; songHold(true); if (ac) ac.suspend(); }
+function freeze() { if (screen === 'play') paused = true; songHold(); if (ac) ac.suspend(); }
 function thaw() { if (ac) ac.resume(); }
 function invite(src) { inviteImage = new Image(); inviteImage.src = src; }
 
@@ -751,17 +755,56 @@ function showScene() {
   return show;
 }
 var last = 0;
+// ---------- getting ready: every room is painted and drawn once, so nothing stutters the first time it is seen ----------
+var loaded = false, loadAt = 0, loadWait = 0;
+function loadStep(dt) {
+  if (loadAt < VENUES.length) {
+    var v = VENUES[loadAt], sc = new T.Scene(); sc.fog = new T.Fog(v.sky, v.fog[0], v.fog[1]); lights(sc, v.amb);
+    var room = buildRoom(v); sc.add(room); camera.position.set(0, 12, 22); camera.lookAt(0, 1, -2); renderer.render(sc, camera); freeRoom(room); loadAt++;
+  } else if (loadAt === VENUES.length) {
+    var cast = new T.Scene(); lights(cast, '#ffffff'); cast.add(lavaSheet());
+    for (var i = 0; i < 3; i++) { var m = buildSinger(i, 0); m.position.x = i * 2 - 2; cast.add(m); var boss_ = buildBoss(i); boss_.position.set(i * 4 - 4, 0, -5); cast.add(boss_); }
+    ['imp', 'hopper', 'puffer', 'ghost'].forEach(function (k, n) { var d = buildDemon(k); d.position.set(n * 2 - 3, 0, 3); cast.add(d); });
+    cast.add(buildFan(0)); camera.position.set(0, 10, 20); camera.lookAt(0, 1, 0); renderer.render(cast, camera); loadAt++;
+  } else { loadWait += dt; if (songsReady() || loadWait > 8) loaded = true; }
+}
+function loadScreen() {
+  var g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#1a0b3b'); g.addColorStop(1, '#4a1660'); c.fillStyle = g; c.fillRect(0, 0, W, H);
+  for (var i = 0; i < 40; i++) { c.fillStyle = NEON[i % 6]; var x = (i * 197) % W, y = H - ((t * (40 + i % 7 * 18) + i * 53) % (H + 40)); c.fillRect(x, y, 6, 18); }
+  title();
+  if (!loaded) {
+    text('Setting up the stage…', W / 2, 420, 36, '#7ff0ff');
+    var done = Math.min(1, loadAt / (VENUES.length + 2));
+    box(W / 2 - 304, 466, 608, 40, '#1a0b3b', '#fff'); if (done > 0.04) box(W / 2 - 298, 472, 596 * done, 28, '#ff4fa3');
+  } else text('Press A or tap to start', W / 2, 450, 52 + Math.sin(t * 5) * 4, '#ffd23f');
+}
+// if the box cannot keep up, draw a little smaller rather than stutter
+var SIZES = [[854, 480], [736, 414], [640, 360]], sizeAt = 0, slowSum = 0, slowN = 0;
+function keepSmooth(real) {
+  if (screen !== 'play' || paused || real > 0.2) return;
+  slowSum += real; if (++slowN < 120) return;
+  if (slowSum / slowN > 0.024 && sizeAt < SIZES.length - 1) { sizeAt++; renderer.setSize(SIZES[sizeAt][0], SIZES[sizeAt][1], false); }
+  slowSum = slowN = 0;
+}
+function songWanted() {
+  if (screen === 'load') return '';
+  if (screen !== 'play' && screen !== 'gift') return 'calm';
+  if (lava.state === 'count' || lava.state === 'hot') return 'lava';
+  if (cleared) return 'calm';
+  return stage === STAGES && hasSong('boss') ? 'boss' : 'action';
+}
 function frame(now) {
-  var dt = Math.min(0.05, (now - last) / 1000 || 0.016); last = now;
+  var real = (now - last) / 1000 || 0.016, dt = Math.min(0.05, real); last = now;
   pollPads();
-  songHold(paused);
+  if (screen === 'load') { t += dt; loadStep(dt); loadScreen(); requestAnimationFrame(frame); return; }
+  keepSmooth(real);
   if (!paused) {
     t += dt;
     if (screen === 'go' && t - screenAt > 0.8) { tour = 1; startTour(); }
     if (screen === 'play') update(dt);
-    if (screen === 'title' && !songName) jukebox('room');
-    if (!songName) music(screen === 'play' ? (boss ? 3 : venueAt % 3) : 0);
   }
+  if (paused) songHold();
+  else if (!mixSongs(songWanted(), dt, t - saidAt < 2.2)) music(screen === 'play' ? (boss ? 3 : venueAt % 3) : 0);
   var menu = screen === 'title' || screen === 'pick' || screen === 'go';
   if (!menu && !paused) animate(dt);
   if (menu) renderer.render(showScene(), showCam);
