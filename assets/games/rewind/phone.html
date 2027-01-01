@@ -8,11 +8,23 @@ button{border:0;border-radius:18px;font-size:22px;font-weight:800;color:#120b2e;
 #buzz{width:280px;height:280px;border-radius:50%;background:#ff4fa3;font-size:64px;box-shadow:0 14px 0 #9c1f5e}
 #buzz:active{transform:translateY(10px);box-shadow:0 4px 0 #9c1f5e}
 button.small{min-height:52px;font-size:16px;background:#231a4d;color:#fff6e9}
+.avs{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;width:100%;max-width:420px}
+button.av{min-height:76px;background:#231a4d;border:4px solid #231a4d}button.av.on{border-color:#ffd93d;background:#43367f}
 input{font-size:28px;text-align:center;padding:16px;border-radius:14px;border:0;width:100%;max-width:420px;box-sizing:border-box}
 </style>
 <div id="who"><span id="n"></span><span id="s"></span></div><div id="app"><h1>Connecting...</h1></div>
 <script>
-var app = document.getElementById('app'), ws, shown = '';
+// a piece of the past for each player: drawn here so there are no pictures to load
+var AVATARS = [
+  ['Cassette', '<rect x="2" y="16" width="96" height="66" rx="8" fill="C"/><rect x="12" y="25" width="76" height="34" rx="4" fill="#fff6e9"/><circle cx="32" cy="42" r="9" fill="#120b2e"/><circle cx="68" cy="42" r="9" fill="#120b2e"/><path d="M24 82l7-17h38l7 17z" fill="#120b2e"/>'],
+  ['Tamagotchi', '<ellipse cx="50" cy="52" rx="42" ry="46" fill="C"/><rect x="27" y="28" width="46" height="38" rx="6" fill="#cfe8c0"/><path d="M36 40h7v7h-7zM57 40h7v7h-7zM40 53h20v5H40z" fill="#120b2e"/><circle cx="32" cy="80" r="5" fill="#fff6e9"/><circle cx="50" cy="85" r="5" fill="#fff6e9"/><circle cx="68" cy="80" r="5" fill="#fff6e9"/>'],
+  ['Flip phone', '<rect x="24" y="2" width="52" height="46" rx="10" fill="C"/><rect x="32" y="10" width="36" height="28" rx="3" fill="#120b2e"/><rect x="24" y="52" width="52" height="46" rx="10" fill="C"/><path d="M33 61h7v6h-7zM47 61h7v6h-7zM61 61h7v6h-7zM33 73h7v6h-7zM47 73h7v6h-7zM61 73h7v6h-7zM33 85h7v6h-7zM47 85h7v6h-7zM61 85h7v6h-7z" fill="#fff6e9"/>'],
+  ['Pager', '<rect x="4" y="22" width="92" height="58" rx="10" fill="C"/><rect x="14" y="31" width="72" height="24" rx="3" fill="#cfe8c0"/><path d="M21 37h9v12h-9zM36 37h9v12h-9zM51 37h9v12h-9z" fill="#120b2e"/><circle cx="30" cy="68" r="6" fill="#fff6e9"/><circle cx="55" cy="68" r="6" fill="#fff6e9"/>'],
+  ['Floppy', '<path d="M8 6h72l12 12v76H8z" fill="C"/><rect x="26" y="6" width="44" height="30" fill="#fff6e9"/><rect x="54" y="10" width="10" height="22" fill="#120b2e"/><rect x="20" y="52" width="60" height="42" fill="#fff6e9"/><path d="M27 62h46M27 72h46M27 82h30" stroke="#120b2e" stroke-width="4"/>'],
+  ['Handheld', '<rect x="16" y="2" width="68" height="96" rx="12" fill="C"/><rect x="24" y="11" width="52" height="40" rx="4" fill="#cfe8c0"/><path d="M28 66h8v-8h9v8h8v9h-8v8h-9v-8h-8z" fill="#120b2e"/><circle cx="68" cy="65" r="7" fill="#120b2e"/><circle cx="60" cy="80" r="7" fill="#120b2e"/>']
+];
+function avatar(i, color, size) { return '<svg viewBox="0 0 100 100" width="' + size + '" height="' + size + '" aria-hidden="true">' + AVATARS[i % AVATARS.length][1].replace(/"C"/g, '"' + color + '"') + '</svg>'; }
+var app = document.getElementById('app'), ws, shown = '', myAv = +localStorage.av || 0, myColor = '#35e0d0';
 var token = localStorage.token || (localStorage.token = Math.random().toString(36).slice(2));
 var COL = ['#ff4fa3', '#35e0d0', '#ffd93d', '#a78bfa'];
 function send(m) { if (ws && ws.readyState === 1) ws.send(m); }
@@ -22,7 +34,7 @@ function draw(v) {
   document.getElementById('n').textContent = v.name || ''; document.getElementById('n').style.color = v.color || '';
   document.getElementById('s').textContent = v.name ? v.score + ' pts' : '';
   var h = '';
-  if (v.scr === 'name') h = '<h1>Who are you?</h1><input id="name" maxlength="12" placeholder="Your name" value="' + esc(localStorage.pname) + '">' + btn('JOIN', 'join');
+  if (v.scr === 'name') h = '<h1>Who are you?</h1><input id="name" maxlength="12" placeholder="Your name" value="' + esc(localStorage.pname) + '">' + '<p>Pick your piece of the past</p><div class="avs">' + AVATARS.map(function (a, i) { return '<button class="av' + (i === myAv ? ' on' : '') + '" data-m="av|' + i + '" aria-label="' + a[0] + '">' + avatar(i, '#fff6e9', 56) + '</button>'; }).join('') + '</div>' + btn('JOIN', 'join');
   else if (v.scr === 'buzz') h = '<h1>Know it?</h1>' + btn('BUZZ', 'b', '', '').replace('<button', '<button id="buzz"') + '<p>Only if you are sure. Wrong costs 5.</p>';
   else if (v.scr === 'pick') h = (v.title ? '<h1 style="font-size:24px">' + esc(v.title) + '</h1>' : '') + v.choices.map(function (c, i) { return btn(c, 'p|' + i, '', 'background:' + COL[i]); }).join('');
   else if (v.scr === 'bet') h = '<p>Final Mixtape</p><h1>' + esc(v.title) + '</h1><p>What will you bet?</p>' + [['Nothing', 0], ['10', 10], ['Half', Math.max(10, Math.round(v.have / 2))], ['ALL OF IT', Math.max(10, v.have)]].map(function (b, i) { return btn(b[0] + (i > 1 ? ' (' + b[1] + ')' : ''), 'bet|' + b[1], '', 'background:' + COL[i]); }).join('');
@@ -38,7 +50,8 @@ app.addEventListener('pointerdown', function (e) {
   var b = e.target.closest('button'); if (!b) return;
   var m = b.getAttribute('data-m');
   if (navigator.vibrate) navigator.vibrate(20);
-  if (m === 'join') { var name = document.getElementById('name').value.replace(/\|/g, '').trim(); if (!name) return; localStorage.pname = name; send('j|' + token + '|' + name); }
+  if (m.indexOf('av|') === 0) { myAv = +m.slice(3); localStorage.av = myAv; [].forEach.call(app.querySelectorAll('.av'), function (x, i) { x.classList.toggle('on', i === myAv); }); }
+  else if (m === 'join') { var name = document.getElementById('name').value.replace(/\|/g, '').trim(); if (!name) return; localStorage.pname = name; send('j|' + token + '|' + name + '|' + myAv); }
   else send(m);
 });
 var heard = 0;
@@ -48,7 +61,7 @@ function connect() {
   if (ws) { ws.onopen = ws.onmessage = ws.onclose = null; try { ws.close(); } catch (e) {} }
   heard = Date.now();
   var mine = ws = new WebSocket('ws://' + location.host + '/ws' + location.search);
-  mine.onopen = function () { heard = Date.now(); if (localStorage.pname) send('j|' + token + '|' + localStorage.pname); else send('h'); };
+  mine.onopen = function () { heard = Date.now(); if (localStorage.pname) send('j|' + token + '|' + localStorage.pname + '|' + myAv); else send('h'); };
   mine.onmessage = function (e) { heard = Date.now(); if (e.data === 'hb') return; try { draw(JSON.parse(e.data)); } catch (x) {} };
   mine.onclose = function () { lost(); heard = Date.now() - 4500; };
 }

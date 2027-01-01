@@ -92,7 +92,7 @@ public class RewindActivity extends Activity {
                 if (!u.startsWith(HOME)) return null;
                 String path = u.substring(HOME.length());
                 try {
-                    String type = path.endsWith(".js") ? "text/javascript" : "text/html";
+                    String type = path.endsWith(".js") ? "text/javascript" : path.endsWith(".ttf") ? "font/ttf" : "text/html";
                     return new WebResourceResponse(type, "utf-8", getAssets().open(path));
                 } catch (IOException e) {
                     return new WebResourceResponse("text/plain", "utf-8", null);

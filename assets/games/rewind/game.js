@@ -30,6 +30,16 @@ var QUIET_ROASTS = ROASTS.filter(function (r) { return !/buzz/i.test(r); });
 var CHEERS = ['Look who finally did something useful.', 'Correct, you smug bastard.', 'Nailed it.', 'Okay, show off.', 'Hell yes.', 'Right. Nerd.', 'Damn, that was fast.', 'Correct. Do not let it go to your head.'];
 var STEALS = ['Stolen! Right out from under your sorry ass.', 'Yoink.', 'Thanks for the free points, sucker.', 'That is some cold blooded shit.'];
 var NOBODY = ['Nobody? Not one of you? Jesus. What a waste of electricity.', 'Crickets. Useless, all of you.', 'Wow. A whole room of dumbasses.', 'Not a single one of you? Embarrassing.'];
+// a piece of the past for each player: drawn here so there are no pictures to load
+var AVATARS = [
+  ['Cassette', '<rect x="2" y="16" width="96" height="66" rx="8" fill="C"/><rect x="12" y="25" width="76" height="34" rx="4" fill="#fff6e9"/><circle cx="32" cy="42" r="9" fill="#120b2e"/><circle cx="68" cy="42" r="9" fill="#120b2e"/><path d="M24 82l7-17h38l7 17z" fill="#120b2e"/>'],
+  ['Tamagotchi', '<ellipse cx="50" cy="52" rx="42" ry="46" fill="C"/><rect x="27" y="28" width="46" height="38" rx="6" fill="#cfe8c0"/><path d="M36 40h7v7h-7zM57 40h7v7h-7zM40 53h20v5H40z" fill="#120b2e"/><circle cx="32" cy="80" r="5" fill="#fff6e9"/><circle cx="50" cy="85" r="5" fill="#fff6e9"/><circle cx="68" cy="80" r="5" fill="#fff6e9"/>'],
+  ['Flip phone', '<rect x="24" y="2" width="52" height="46" rx="10" fill="C"/><rect x="32" y="10" width="36" height="28" rx="3" fill="#120b2e"/><rect x="24" y="52" width="52" height="46" rx="10" fill="C"/><path d="M33 61h7v6h-7zM47 61h7v6h-7zM61 61h7v6h-7zM33 73h7v6h-7zM47 73h7v6h-7zM61 73h7v6h-7zM33 85h7v6h-7zM47 85h7v6h-7zM61 85h7v6h-7z" fill="#fff6e9"/>'],
+  ['Pager', '<rect x="4" y="22" width="92" height="58" rx="10" fill="C"/><rect x="14" y="31" width="72" height="24" rx="3" fill="#cfe8c0"/><path d="M21 37h9v12h-9zM36 37h9v12h-9zM51 37h9v12h-9z" fill="#120b2e"/><circle cx="30" cy="68" r="6" fill="#fff6e9"/><circle cx="55" cy="68" r="6" fill="#fff6e9"/>'],
+  ['Floppy', '<path d="M8 6h72l12 12v76H8z" fill="C"/><rect x="26" y="6" width="44" height="30" fill="#fff6e9"/><rect x="54" y="10" width="10" height="22" fill="#120b2e"/><rect x="20" y="52" width="60" height="42" fill="#fff6e9"/><path d="M27 62h46M27 72h46M27 82h30" stroke="#120b2e" stroke-width="4"/>'],
+  ['Handheld', '<rect x="16" y="2" width="68" height="96" rx="12" fill="C"/><rect x="24" y="11" width="52" height="40" rx="4" fill="#cfe8c0"/><path d="M28 66h8v-8h9v8h8v9h-8v8h-9v-8h-8z" fill="#120b2e"/><circle cx="68" cy="65" r="7" fill="#120b2e"/><circle cx="60" cy="80" r="7" fill="#120b2e"/>']
+];
+function avatar(i, color, size) { return '<svg viewBox="0 0 100 100" width="' + size + '" height="' + size + '" aria-hidden="true">' + AVATARS[i % AVATARS.length][1].replace(/"C"/g, '"' + color + '"') + '</svg>'; }
 var MODE_ROUNDS = 6, PER = 6;
 
 var players = [], conns = {}, S = {scr: 'lobby'}, rounds = [], ri = 0, qi = 0, Q = null, ytState = '', musicDead = false, quitAt = 0;
@@ -139,14 +149,14 @@ function pauseClip() { try { yt.pauseVideo(); } catch (e) {} }
 function resumeClip() { try { yt.playVideo(); } catch (e) {} }
 
 // ---- peppy loop for the menus and text rounds ----
-var ac = null, gain = null, beat = 0, nextAt = 0, duckUntil = 0;
+var ac = null, gain = null, sfx = null, beat = 0, nextAt = 0, duckUntil = 0;
 function duck(ms) { duckUntil = Math.max(duckUntil, Date.now() + ms); }
-function note(freq, at, len, type, vol) {
+function note(freq, at, len, type, vol, out) {
   var o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.value = freq;
-  g.gain.setValueAtTime(vol, at); g.gain.exponentialRampToValueAtTime(0.001, at + len); o.connect(g); g.connect(gain); o.start(at); o.stop(at + len + 0.02);
+  g.gain.setValueAtTime(vol, at); g.gain.exponentialRampToValueAtTime(0.001, at + len); o.connect(g); g.connect(out || gain); o.start(at); o.stop(at + len + 0.02);
 }
 function band() {
-  try { if (!ac) { ac = new AudioContext(); gain = ac.createGain(); gain.connect(ac.destination); nextAt = ac.currentTime; } } catch (e) { return; }
+  try { if (!ac) { ac = new AudioContext(); gain = ac.createGain(); gain.connect(ac.destination); sfx = ac.createGain(); sfx.gain.value = 0.7; sfx.connect(ac.destination); nextAt = ac.currentTime; } } catch (e) { return; }
   var quiet = !!clip || S.scr === 'paused';
   gain.gain.setTargetAtTime(quiet ? 0 : Date.now() < duckUntil ? 0.15 : 0.55, ac.currentTime, 0.08);
   if (nextAt < ac.currentTime) nextAt = ac.currentTime;
@@ -160,7 +170,20 @@ function band() {
     nextAt += step; beat++;
   }
 }
-function ding(ok) { if (!ac) return; var t = ac.currentTime; (ok ? [523, 659, 784, 1046] : [220, 165]).forEach(function (f, i) { note(f, t + i * 0.09, 0.2, ok ? 'square' : 'sawtooth', 0.15); }); }
+function ding(ok) { if (!ac) return; var t = ac.currentTime; (ok ? [523, 659, 784, 1046] : [220, 165]).forEach(function (f, i) { note(f, t + i * 0.09, 0.2, ok ? 'square' : 'sawtooth', 0.15, sfx); }); }
+var hissBuf = null;
+function hiss(at, len, freq, vol, sweep) {
+  if (!hissBuf) { hissBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); var d = hissBuf.getChannelData(0); for (var i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+  var s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = hissBuf; f.type = 'bandpass'; f.Q.value = 1.4; f.frequency.setValueAtTime(freq, at);
+  if (sweep) f.frequency.exponentialRampToValueAtTime(sweep, at + len);
+  g.gain.setValueAtTime(vol, at); g.gain.exponentialRampToValueAtTime(0.001, at + len); s.connect(f); f.connect(g); g.connect(sfx); s.start(at, 0, len);
+}
+function sound(name) {
+  if (!ac) return; var t = ac.currentTime, i;
+  if (name === 'rewind') { hiss(t, 0.45, 600, 0.5, 5000); note(180, t + 0.45, 0.07, 'square', 0.25, sfx); note(90, t + 0.52, 0.12, 'square', 0.3, sfx); }
+  else if (name === 'drum') { for (i = 0; i < 22; i++) hiss(t + i * 0.05, 0.06, 220, 0.15 + i * 0.02); hiss(t + 1.15, 0.7, 5000, 0.5); note(523, t + 1.15, 0.5, 'square', 0.12, sfx); note(784, t + 1.15, 0.5, 'square', 0.1, sfx); }
+  else if (name === 'horn') { [0, 0.2, 0.4].forEach(function (d, n) { [466, 470, 587].forEach(function (f) { note(f, t + d, n < 2 ? 0.16 : 0.7, 'sawtooth', 0.09, sfx); }); }); }
+}
 
 // ---- players and their phones ----
 function byConn(c) { return conns[c]; }
@@ -168,14 +191,15 @@ function ph(c, text) {
   var w = String(text).split('|'), p = byConn(c);
   if (w[0] === 'h') { if (!p) TVB.send(c, JSON.stringify({scr: 'name'})); else tell(p); return; }
   if (w[0] === 'j') {
-    var token = w[1], name = (w.slice(2).join(' ').trim() || 'Player').slice(0, 12);
+    var av = (+w[3] || 0) % AVATARS.length;
+    var token = w[1], name = ((w[2] || '').trim() || 'Player').slice(0, 12);
     var old = players.filter(function (x) { return x.token === token; })[0] || players.filter(function (x) { return !x.conn && x.name.toLowerCase() === name.toLowerCase(); })[0];
     if (!old) {
       if (players.length >= 8) { TVB.send(c, JSON.stringify({scr: 'wait', title: 'The game is full'})); return; }
       old = {token: token, name: name, score: 0, color: COLORS[players.length], steals: 0, fastest: 0};
       players.push(old);
     }
-    old.token = token; old.name = name; old.conn = c; conns[c] = old; ding(true); sync(); return;
+    old.token = token; old.av = av; old.name = name; old.conn = c; conns[c] = old; ding(true); sync(); return;
   }
   if (!p) return;
   if (w[0] === 'b') buzz(p);
@@ -202,6 +226,7 @@ function view(p) {
     else if (S.open) { v.scr = 'buzz'; }
     else { v.scr = 'wait'; v.title = 'Loading...'; }
   } else if (S.scr === 'reveal') { v.scr = 'reveal'; v.title = p.delta > 0 ? 'YES! +' + p.delta : p.delta < 0 ? 'NOPE ' + p.delta : 'Answer is on the TV'; v.msg = p.roast || ''; v.flagged = !!(S.flags && S.flags[p.token]); v.canFlag = !Q.thrown; }
+  else if (S.scr === 'standings') { var place = ranked().indexOf(p); v.scr = 'reveal'; v.title = ['1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th'][place] + ' place'; v.msg = place ? 'Step it up.' : 'Gloat responsibly.'; v.canFlag = false; }
   else if (S.scr === 'end') { v.scr = 'end'; v.title = S.winner === p.name ? 'YOU WIN' : S.winner + ' wins'; }
   else { v.scr = 'wait'; v.title = 'Paused'; }
   return v;
@@ -220,6 +245,7 @@ function startGame() {
 }
 function intro() {
   clearTimers(); stopClip(); qi = 0;
+  sound('rewind'); players.forEach(function (p) { p.before = p.score; });
   var t = TYPES[rounds[ri].type];
   S = {scr: 'intro', title: t.name, line: t.line}; say('Round ' + (ri + 1) + '. ' + t.name + '. ' + t.line); sync(); later(5200, ask);
 }
@@ -228,6 +254,7 @@ function ask(tries) {
   var R = rounds[ri];
   Q = make(R.type, R.items[qi]); Q.all = !!TYPES[R.type].all;
   players.forEach(function (p) { p.out = false; p.pick = null; p.delta = 0; p.roast = ''; p.pickAt = 0; });
+  sound('rewind');
   var secs = Q.all ? 30 : 25;
   S = {scr: 'ask', open: false, buzzer: null, time: secs, left: secs, flags: {}};
   if (!Q.song) { open(); say(Q.type === 'emoji' ? 'Name this movie.' : Q.type === 'first' ? 'Which came first? ' + Q.choices.join(', or ') : Q.type === 'price' ? 'What did it cost? ' + Q.text.replace(/\(.*?\)/g, '') : Q.text); return; }
@@ -304,7 +331,10 @@ function reveal(spoken) {
   clearTimers();
   S = {scr: 'reveal', flags: was.flags || {}, shout: spoken, left: Q.song ? 14 : 8};
   if (Q.song && clip) { resumeClip(); $('vid').className = 'show'; }
-  say((Q.song ? '' : 'It is ' + Q.choices[Q.right] + '. ') + spoken);
+  var words = (Q.song ? '' : 'It is ' + Q.choices[Q.right] + '. ') + spoken, stolen = !Q.all && !Q.final && right.length && wrong.length;
+  if (Q.song) { if (stolen) sound('horn'); say(words); }
+  else { sound('drum'); later(1300, function () { if (stolen) sound('horn'); say(words); }); }
+  if (right.length) confetti(Q.song ? 0 : 1.15);
   sync();
 }
 function report(p) {
@@ -317,13 +347,14 @@ function report(p) {
 function next(p) {
   if (S.scr === 'lobby' && p === host()) startGame();
   else if (S.scr === 'reveal') advance();
+  else if (S.scr === 'standings') intro();
   else if (S.scr === 'end' && p === host()) startGame();
 }
 function advance() {
   clearTimers(); stopClip();
   if (Q.final) return finish();
   if (++qi < rounds[ri].items.length) return ask();
-  if (++ri < rounds.length) return intro();
+  if (++ri < rounds.length) return standings();
   finalRound();
 }
 function finalRound() {
@@ -333,11 +364,17 @@ function finalRound() {
   S = {scr: 'ask', open: true, betsIn: false, time: 25, left: 25, flags: {}};
   say('Final Mixtape. The topic is ' + Q.topic.toLowerCase() + '. Place your bets.'); sync();
 }
+function ranked() { return players.slice().sort(function (a, b) { return b.score - a.score; }); }
+function standings() {
+  clearTimers(); stopClip();
+  S = {scr: 'standings', left: 10};
+  var r = ranked(); say(r.length > 1 ? r[0].name + ' is winning. ' + r[r.length - 1].name + ', what the hell.' : 'Here is your score.'); sync();
+}
 function showFinal() { seen(Q); S.betsIn = true; S.left = S.time = 30; players.forEach(function (p) { if (p.bet === null) p.bet = 0; }); say(Q.text); sync(); }
 function finish() {
   var best = players.slice().sort(function (a, b) { return b.score - a.score; });
   S = {scr: 'end', winner: best.length ? best[0].name : ''};
-  say(S.winner + ' wins. The rest of you should be ashamed.'); sync();
+  sound('horn'); confetti(0); say(S.winner + ' wins. The rest of you should be ashamed.'); sync();
 }
 function testSong() {
   if (S.scr !== 'lobby' || clip) return;
@@ -355,7 +392,7 @@ function key(k) {
   if (k === 'start') return pause(!paused);
   if (k !== 'a') return;
   if (paused) return pause(false);
-  if (S.scr === 'lobby' || S.scr === 'end') startGame(); else if (S.scr === 'reveal') advance();
+  if (S.scr === 'lobby' || S.scr === 'end') startGame(); else if (S.scr === 'reveal') advance(); else if (S.scr === 'standings') intro();
 }
 function pause(on) {
   if (on && !paused) { if (S.scr === 'lobby' || S.scr === 'end') return; paused = S; S = {scr: 'paused'}; if (clip) pauseClip(); }
@@ -382,67 +419,130 @@ function tick() {
       if (S.left <= 0) { if (Q.final && !S.betsIn) showFinal(); else reveal(); }
     }
   } else if (S.scr === 'reveal') { S.left -= s; if (S.left <= 0) advance(); }
+  else if (S.scr === 'standings') { S.left -= s; if (S.left <= 0) intro(); }
   timers.slice().forEach(function (t) { t.left -= dt; if (t.left <= 0 && timers.indexOf(t) >= 0) { timers.splice(timers.indexOf(t), 1); t.f(); } });
   render();
 }
 
 // ---- drawing the TV ----
-function chips(big) {
+var PAL = ['#35e0d0', '#ff4fa3', '#ffd93d', '#a78bfa'];
+function chips() {
   return '<div class="row">' + players.map(function (p) {
-    var extra = S.scr === 'reveal' && p.delta ? ' ' + (p.delta > 0 ? '+' : '') + p.delta : S.scr === 'ask' && (p.pick !== null && p.pick !== undefined) ? ' ✔' : '';
-    return '<div class="chip' + (p.conn ? '' : ' off') + (S.buzzer === p ? ' hot' : '') + '" style="border-color:' + p.color + '"><small style="color:' + p.color + '">' + esc(p.name) + extra + '</small><b>' + (big ? 'READY' : p.score) + '</b></div>';
+    var extra = S.scr === 'reveal' && p.delta ? ' ' + (p.delta > 0 ? '+' : '') + p.delta : S.scr === 'ask' && p.pick !== null && p.pick !== undefined ? ' ✔' : '';
+    return '<div class="chip' + (p.conn ? '' : ' off') + (S.buzzer === p ? ' hot' : '') + '" style="border-color:' + p.color + '">' + avatar(p.av, p.color, 40) + '<span><small style="color:' + p.color + '">' + esc(p.name) + extra + '</small><b>' + p.score + '</b></span></div>';
   }).join('') + '</div>';
 }
 function bar(frac) { return '<div class="bar"><i style="width:' + Math.max(0, Math.min(1, frac)) * 100 + '%"></i></div>'; }
 function gap(n) { return '<div style="height:' + n + 'px"></div>'; }
+function eq(x) { return '<div class="eq">' + x + '</div>'; }
+function boombox(inside) {
+  function speaker(cx) { return '<circle cx="' + cx + '" cy="150" r="82" fill="#0b0720"/><circle cx="' + cx + '" cy="150" r="66" fill="#3b3160"/><circle class="thump" style="transform-origin:' + cx + 'px 150px" cx="' + cx + '" cy="150" r="38" fill="#ff4fa3"/><circle cx="' + cx + '" cy="150" r="18" fill="#15102e"/>'; }
+  return '<div class="boom pop"><svg viewBox="0 0 900 280" width="900" height="280"><rect x="270" y="4" width="360" height="46" rx="23" fill="none" stroke="#8d82c4" stroke-width="14"/><rect x="6" y="30" width="888" height="244" rx="26" fill="#574b8c" stroke="#fff6e9" stroke-width="4"/>' + speaker(110) + speaker(790) + '<rect x="220" y="52" width="460" height="200" rx="12" fill="#0b0720"/></svg><div class="screen">' + inside + '</div></div>';
+}
+function card(c, i) { return '<div class="opt o' + i + ' pop" style="animation-delay:' + i * 0.08 + 's">' + (Q.type === 'price' ? priceText(c) : esc(c)) + '</div>'; }
+var ICON = {trivia: 'STRAIGHT TRIVIA', headlines: 'HEADLINES', bad: 'NOW SHOWING', emoji: 'EMOJI CHARADES', first: 'WHICH CAME FIRST?', fake: 'REAL OR FAKE?', price: 'PRICE CHECK'};
+function askScreen() {
+  var h = gap(14) + chips() + gap(10), num = Q.final ? '' : (qi + 1) + ' / ' + rounds[ri].items.length;
+  if (Q.final && !S.betsIn) return h + gap(40) + '<div class="banner gold pop">FINAL MIXTAPE</div>' + gap(36) + '<p class="q">The topic is</p>' + gap(14) + '<p class="glitch pop" style="font-size:110px">' + esc(Q.topic) + '</p>' + gap(30) + '<p style="font-size:32px">Bet on your phones</p>';
+  if (Q.song) {
+    var inside = S.buzzer ? '<p class="teal pop" style="font-size:90px;font-family:Bungee">BUZZ!</p>' : S.open ? eq([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(function (i) { return '<i style="background:' + PAL[i % 3] + ';animation-delay:-' + (i * 137 % 700) + 'ms"></i>'; }).join('')) : '<p class="dim blink" style="font-size:40px">CUEING THE TAPE</p>';
+    h += '<p class="yellow mono" style="font-size:34px">' + TYPES[Q.type].name.toUpperCase() + '  ' + num + '</p>' + boombox(inside) + '<p class="q">' + esc(Q.text) + '</p>';
+    if (Q.all && S.open) h += gap(10) + Q.choices.map(function (c, i) { return '<div class="opt small o' + i + '">' + esc(c) + '</div>'; }).join('');
+    return h;
+  }
+  var title = Q.final ? 'FINAL MIXTAPE' : ICON[Q.type];
+  h += '<div class="banner">' + title + (num ? ' <span>' + num + '</span>' : '') + '</div>' + gap(16);
+  h += Q.type === 'emoji' ? '<div class="qbox pop" style="font-size:110px">' + esc(Q.text) + '</div>' : '<div class="qbox pop"><p class="q">' + esc(Q.text) + '</p></div>';
+  h += gap(18);
+  if (Q.all || Q.final) h += '<div class="opts">' + Q.choices.map(card).join('') + '</div>';
+  else if (S.buzzer) h += '<p class="teal pop" style="font-size:90px;font-family:Bungee">BUZZ!</p>';
+  if (Q.type === 'headlines' && S.open) {
+    var slow = players.filter(function (p) { return p.conn && p.pick === null; })[0];
+    h += '<div class="ticker">' + (slow ? 'BREAKING: ' + esc(slow.name.toUpperCase()) + ' STILL HAS NOT ANSWERED' : 'BREAKING: STAY TUNED') + '</div>';
+  }
+  return h;
+}
+function revealScreen() {
+  var answer = Q.type === 'price' ? priceText(Q.choices[Q.right]) : esc(Q.choices[Q.right]), h = gap(14) + chips() + gap(10);
+  if (Q.thrown) h += '<p class="dim" style="font-size:28px">Thrown out. No points either way.</p>';
+  if (Q.song) return h + '<div style="position:absolute;left:0;right:0;bottom:36px"><p class="yellow pop" style="font-size:36px;font-family:Bungee">' + esc(Q.song[1]) + ' · ' + esc(Q.song[0]) + ' · ' + Q.song[2] + '</p><p style="font-size:24px;padding:0 60px">' + esc(S.shout) + '</p></div>';
+  h += gap(20) + '<p class="q dim" style="font-size:30px">' + esc(Q.type === 'emoji' || Q.type === 'first' ? '' : Q.text) + '</p>' + gap(20) + '<div class="losers">' + Q.choices.map(function (c, i) {
+    return i === Q.right ? '' : '<div class="loser" style="animation-delay:' + (0.2 + i * 0.22) + 's">' + (Q.type === 'price' ? priceText(c) : esc(c)) + '</div>';
+  }).join('') + '</div>' + gap(26);
+  if (Q.type === 'fake') h += '<div class="stamp slam' + (Q.right ? ' no' : '') + '">' + answer + '</div>';
+  else h += '<div class="winner slam">' + answer + '</div>';
+  return h + (Q.note ? '<p class="mono" style="font-size:30px;margin-top:14px">' + Q.note + '</p>' : '') + gap(30) + '<p class="pink late" style="font-size:34px;font-weight:700;padding:0 90px">' + esc(S.shout) + '</p>';
+}
+function standingsScreen() {
+  var r = ranked(), was = players.slice().sort(function (a, b) { return (b.before || 0) - (a.before || 0); }), top = Math.max(10, r[0] ? r[0].score : 10), row = Math.min(112, 540 / Math.max(1, r.length));
+  var h = gap(36) + '<p class="glitch" style="font-size:52px">THE STANDINGS</p>';
+  r.forEach(function (p, i) {
+    var w = 360 + 500 * Math.max(0, p.score) / top, from = 360 + 500 * Math.max(0, p.before || 0) / top, d = p.score - (p.before || 0), moved = was.indexOf(p) - i;
+    h += '<div class="rank" style="top:' + (132 + i * row) + 'px;height:' + (row - 12) + 'px">' + (i === 0 && r.length > 1 ? '<svg class="crown" viewBox="0 0 80 70" width="66" height="58"><path d="M6 60L2 14l22 20L40 4l16 30 22-20-4 46z" fill="#ffd93d"/></svg>' : '') +
+      '<div class="rbar grow" style="--from:' + from + 'px;width:' + w + 'px;background:linear-gradient(90deg,' + p.color + ',rgba(35,26,77,.85))">' + avatar(p.av, '#fff6e9', Math.min(64, row - 24)) + '<b>' + esc(p.name) + '</b></div><div class="rscore"><b>' + p.score + '</b><small>' + (d >= 0 ? '+' : '') + d + (moved > 0 ? ', moved up' : moved < 0 ? ', dropped' : '') + '</small></div></div>';
+  });
+  return h;
+}
 function html() {
   var h = '';
   if (S.scr === 'lobby') {
-    h = gap(34) + '<div style="display:flex;justify-content:center;align-items:center;gap:90px"><div class="title">BE KIND,<b>REWIND</b><p class="teal mono" style="font-size:26px">1985 to 2010. Six rounds. No mercy.</p></div>' +
-      '<div>' + (window.qr ? '<img src="' + window.qr + '" style="width:270px;height:270px;border-radius:16px;image-rendering:pixelated">' : '<p class="pink" style="font-size:28px;width:270px">Connect the TV to Wi-Fi to let phones join</p>') + '<p style="font-size:24px">Scan with your phone</p></div></div>' +
-      gap(30) + chips(true) + gap(22) + '<p style="font-size:28px">' + (players.length ? 'Press Start on ' + esc((host() || players[0]).name) + '\'s phone, or A here' : 'Up to 8 players. Same Wi-Fi.') + '</p>' +
-      '<p class="dim" style="font-size:20px;margin-top:10px">' + (ytState === 'ok' ? 'Music check: working' : ytState ? 'Music check: ' + esc(ytState) : 'Press Up (or Test music on a phone) to check the music') + '</p>';
+    h = gap(34) + '<div style="display:flex;justify-content:center;align-items:center;gap:90px"><div><p class="glitch" style="font-size:90px;color:#ffd93d">BE KIND,</p><p class="glitch" style="font-size:124px">REWIND</p><p class="teal mono" style="font-size:32px">1985 to 2010. Six rounds. No mercy.</p></div>' +
+      '<div>' + (window.qr ? '<img class="qr" src="' + window.qr + '">' : '<p class="pink" style="font-size:28px;width:270px">Connect the TV to Wi-Fi to let phones join</p>') + '<p style="font-size:24px">Scan with your phone</p></div></div>' + gap(26) +
+      '<div class="row">' + players.map(function (p) { return '<div class="seat pop' + (p.conn ? '' : ' off') + '" style="border-color:' + p.color + '">' + avatar(p.av, p.color, players.length > 6 ? 58 : 78) + '<small style="color:' + p.color + '">' + esc(p.name) + '</small></div>'; }).join('') + '</div>' + gap(18) +
+      '<p style="font-size:28px">' + (players.length ? 'Press Start on ' + esc((host() || players[0]).name) + '\'s phone, or A here' : 'Up to 8 players. Same Wi-Fi.') + '</p>' +
+      '<p class="dim" style="font-size:20px;margin-top:8px">' + (ytState === 'ok' ? 'Music check: working' : ytState ? 'Music check: ' + esc(ytState) : 'Press Up (or Test music on a phone) to check the music') + '</p>';
   } else if (S.scr === 'intro') {
-    h = gap(150) + '<p class="teal mono" style="font-size:40px">ROUND ' + (ri + 1) + ' OF ' + rounds.length + '</p>' + gap(20) + '<div class="pop" style="display:inline-block;background:#ffd93d;color:#120b2e;padding:24px 60px;border-radius:20px;font-size:76px;font-weight:900;transform:rotate(-2deg)">' + esc(S.title) + '</div>' + gap(40) + '<p style="font-size:36px">' + esc(S.line) + '</p>' + gap(70) + chips();
+    h = gap(140) + '<p class="teal mono" style="font-size:44px">ROUND ' + (ri + 1) + ' OF ' + rounds.length + '</p>' + gap(20) + '<div class="banner huge slam">' + esc(S.title) + '</div>' + gap(40) + '<p class="late" style="font-size:36px">' + esc(S.line) + '</p>' + gap(60) + chips();
   } else if (S.scr === 'ask') {
-    h = gap(18) + chips() + gap(18) + '<p class="yellow mono" style="font-size:28px">' + (Q.final ? 'FINAL MIXTAPE' : TYPES[Q.type].name.toUpperCase() + '  ' + (qi + 1) + ' / ' + rounds[ri].items.length) + '</p>' + gap(22);
-    if (Q.final && !S.betsIn) h += '<p class="q">The topic is</p>' + gap(20) + '<p class="pink" style="font-size:100px;font-weight:900">' + esc(Q.topic) + '</p>' + gap(30) + '<p style="font-size:32px">Bet on your phones</p>';
-    else if (Q.song) {
-      h += S.open ? '<div class="eq">' + (S.buzzer ? '' : [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(function (i) { return '<i style="background:' + COLORS[i % 3] + ';animation-delay:-' + (i * 137 % 700) + 'ms"></i>'; }).join('')) + (S.buzzer ? '<p class="teal" style="font-size:120px;font-weight:900;align-self:center">BUZZ!</p>' : '') + '</div>' : '<div class="eq"><p class="dim" style="font-size:48px;align-self:center">Cueing the tape...</p></div>';
-      h += gap(20) + '<p class="q">' + esc(Q.text) + '</p>';
-      if (Q.all && S.open) h += gap(14) + Q.choices.map(function (c) { return '<div class="opt" style="width:230px">' + esc(c) + '</div>'; }).join('');
-    } else {
-      if (Q.type === 'emoji') h += '<p style="font-size:130px">' + esc(Q.text) + '</p>';
-      else h += '<p class="q">' + esc(Q.text) + '</p>';
-      h += gap(30);
-      if (Q.all || Q.final) h += Q.choices.map(function (c) { return '<div class="opt">' + (Q.type === 'price' ? priceText(c) : esc(c)) + '</div>'; }).join('');
-      else if (S.buzzer) h += '<p class="teal" style="font-size:90px;font-weight:900">BUZZ!</p>';
-    }
-    h += '<div style="position:absolute;left:0;right:0;bottom:46px">';
+    h = askScreen() + '<div style="position:absolute;left:0;right:0;bottom:46px">';
     if (S.buzzer) h += '<p style="font-size:30px">Choices are on <b style="color:' + S.buzzer.color + '">' + esc(S.buzzer.name) + '\'s phone</b>. No peeking.</p>' + gap(10) + bar(S.pickLeft / 10);
     else { if (S.flash && !Q.all) h += '<p class="pink" style="font-size:26px;padding:0 60px">' + esc(S.flash) + '</p>' + gap(10); if (S.open) h += bar(S.left / S.time); }
     h += '</div>';
   } else if (S.scr === 'reveal') {
-    var answer = Q.type === 'price' ? priceText(Q.choices[Q.right]) : esc(Q.choices[Q.right]);
-    h = gap(16) + chips() + gap(14);
-    if (Q.thrown) h += '<p class="dim" style="font-size:28px">Thrown out. No points either way.</p>';
-    if (Q.song) h += '<div style="position:absolute;left:0;right:0;bottom:40px"><p style="font-size:38px;font-weight:900" class="yellow">' + esc(Q.song[1]) + ' · ' + esc(Q.song[0]) + ' · ' + Q.song[2] + '</p><p style="font-size:24px;padding:0 60px">' + esc(S.shout) + '</p></div>';
-    else h += gap(40) + '<p class="q dim" style="font-size:32px">' + esc(Q.type === 'emoji' || Q.type === 'first' ? '' : Q.text) + '</p>' + gap(30) + '<div class="opt yes pop" style="width:auto;min-width:500px;font-size:56px;max-width:1100px">' + answer + '</div>' + (Q.note ? '<p class="mono" style="font-size:30px">' + Q.note + '</p>' : '') + gap(40) + '<p class="pink" style="font-size:36px;font-weight:700;padding:0 80px">' + esc(S.shout) + '</p>';
-    h += '<p class="dim" style="position:absolute;right:20px;bottom:30px;font-size:18px">' + (here().length > 1 ? 'Two phones can throw a bad one out' : 'Bad question? Flag it on your phone') + '</p>';
-  } else if (S.scr === 'end') {
-    var order = players.slice().sort(function (a, b) { return b.score - a.score; });
-    h = gap(50) + '<p class="title" style="font-size:84px">THAT IS A WRAP</p>' + gap(40) + '<div class="row">' + order.map(function (p, i) {
-      return '<div class="chip" style="border-color:' + (i ? p.color : '#ffd93d') + ';border-width:' + (i ? 3 : 8) + 'px;min-width:220px"><small style="color:' + p.color + '">' + (i ? '' : 'WINNER · ') + esc(p.name) + '</small><b style="font-size:' + (i ? 56 : 84) + 'px">' + p.score + '</b><small class="dim">' + p.steals + ' steals · ' + p.fastest + ' quick</small></div>';
-    }).join('') + '</div>' + gap(60) + '<p style="font-size:30px">Rematch from ' + esc((host() || order[0]).name) + '\'s phone, or press A</p>';
-  } else if (S.scr === 'paused') h = gap(230) + '<p class="title">PAUSED</p>' + gap(30) + '<p style="font-size:30px">A or Start to carry on. Back twice to quit.</p>';
+    h = revealScreen() + '<p class="dim" style="position:absolute;right:20px;bottom:30px;font-size:18px">' + (here().length > 1 ? 'Two phones can throw a bad one out' : 'Bad question? Flag it on your phone') + '</p>';
+  } else if (S.scr === 'standings') h = standingsScreen();
+  else if (S.scr === 'end') {
+    var order = ranked();
+    h = gap(44) + '<p class="glitch slam" style="font-size:84px;color:#ffd93d">THAT IS A WRAP</p>' + gap(40) + '<div class="row" style="align-items:flex-end">' + order.map(function (p, i) {
+      return '<div class="seat pop' + (i ? '' : ' champ') + '" style="animation-delay:' + i * 0.12 + 's;border-color:' + (i ? p.color : '#ffd93d') + '">' + avatar(p.av, p.color, i ? 70 : 130) + '<small style="color:' + p.color + '">' + (i ? '' : 'WINNER · ') + esc(p.name) + '</small><b style="font-size:' + (i ? 50 : 80) + 'px">' + p.score + '</b><small class="dim" style="font-size:18px">' + p.steals + ' steals · ' + p.fastest + ' quick</small></div>';
+    }).join('') + '</div>' + gap(40) + '<p style="font-size:30px">Rematch from ' + esc((host() || order[0]).name) + '\'s phone, or press A</p>';
+  } else if (S.scr === 'paused') h = gap(230) + '<p class="glitch" style="font-size:90px">PAUSED</p>' + gap(30) + '<p style="font-size:30px">A or Start to carry on. Back twice to quit.</p>';
+  if (window.qr && (S.scr === 'paused' || S.scr === 'standings')) h += '<div style="position:absolute;right:24px;bottom:60px"><img src="' + window.qr + '" style="width:120px;height:120px;border-radius:8px;image-rendering:pixelated"><p class="dim" style="font-size:16px">Dropped? Scan again</p></div>';
   if (Date.now() - quitAt < 3000) h += '<p style="position:absolute;top:40%;left:0;right:0;font-size:40px;background:#000c;padding:24px">Press Back again to quit</p>';
-  if (window.qr && (S.scr === 'intro' || S.scr === 'paused')) h += '<div style="position:absolute;right:24px;bottom:44px"><img src="' + window.qr + '" style="width:130px;height:130px;border-radius:8px;image-rendering:pixelated"><p class="dim" style="font-size:16px">Dropped? Scan again</p></div>';
-  return h + '<div class="stripes"></div>';
+  return h;
+}
+// the picture behind changes with the round
+function theme() {
+  if (S.scr === 'lobby' || S.scr === 'end' || S.scr === 'standings' || !rounds.length) return 'lobby';
+  if (Q && Q.final && (S.scr === 'ask' || S.scr === 'reveal')) return 'final';
+  var t = rounds[Math.min(ri, rounds.length - 1)].type;
+  return TYPES[t].music ? 'music' : t;
+}
+var TAPE = {ask: 'PLAY ▶', reveal: 'PLAY ▶', intro: '◀◀ REW', standings: 'FF ▶▶', paused: 'PAUSE ❚❚', lobby: 'PLAY ▶', end: 'STOP ■'};
+var started = Date.now(), freshTimer = null;
+function tape() {
+  var s = Math.floor((Date.now() - started) / 1000), two = function (n) { return (n < 10 ? '0' : '') + n; };
+  var text = 'SP ' + Math.floor(s / 3600) + ':' + two(Math.floor(s / 60) % 60) + ':' + two(s % 60);
+  if ($('count').textContent !== text) $('count').textContent = text;
+}
+function confetti(delay) {
+  var h = '';
+  for (var i = 0; i < 70; i++) h += '<i style="left:' + rand(1270) + 'px;background:' + PAL[i % 4] + ';animation-delay:' + (delay + Math.random() * 0.5).toFixed(2) + 's;animation-duration:' + (1.6 + Math.random() * 1.4).toFixed(2) + 's"></i>';
+  $('confetti').innerHTML = h;
 }
 function priceText(c) { var t = Q.text || ''; return /\(cents\)|in cents/.test(t) ? c + '¢' : '$' + c; }
-// only touch the page when something changes, so the equaliser keeps moving
+// only touch the page when something changes; entrances play once, when the scene is new
+var scene = '';
 function render() {
-  var h = html(), shape = h.replace(/width:[\d.]+%/g, '');
+  var h = html(), shape = h.replace(/width:[\d.]+%/g, ''), now = S.scr + ri + '.' + qi + (S.betsIn ? 'b' : '') + (Q && Q.final ? 'f' : '');
+  tape();
+  var look = theme() + (players.length > 6 ? ' many' : ''); if ($('stage').className !== look) $('stage').className = look;
+  if (now !== scene) {
+    scene = now; $('label').textContent = TAPE[S.scr] || 'PLAY ▶';
+    if (S.scr !== 'reveal' && S.scr !== 'end') $('confetti').innerHTML = '';
+    var ui = $('ui'); ui.className = 'fresh'; clearTimeout(freshTimer); freshTimer = setTimeout(function () { ui.className = ''; }, 2600);
+    var g = $('glitch'); g.className = ''; void g.offsetWidth; g.className = 'on';
+  }
   if (shape !== shown) { shown = shape; $('ui').innerHTML = h; return; }
   var w = h.match(/<i style="width:([\d.]+)%/), el = document.querySelector('.bar i'); if (w && el) el.style.width = w[1] + '%';
 }
