@@ -44,7 +44,7 @@ var MODE_ROUNDS = 6, PER = 6;
 
 var players = [], conns = {}, S = {scr: 'lobby'}, rounds = [], ri = 0, qi = 0, Q = null, ytState = '', musicDead = false, quitAt = 0;
 var saved = JSON.parse(localStorage.getItem('rewind') || '{}');
-saved.used = saved.used || {}; saved.dead = saved.dead || {}; saved.banned = saved.banned || {};
+delete saved.used; saved.dead = saved.dead || {}; saved.banned = saved.banned || {};
 function keep() { localStorage.setItem('rewind', JSON.stringify(saved)); }
 function rand(n) { return Math.floor(Math.random() * n); }
 function pick(a) { return a[rand(a.length)]; }
@@ -54,17 +54,14 @@ function line(a) { var k = a[0]; if (!decks[k] || !decks[k].length) decks[k] = s
 function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
 function say(s) { TVB.say(s); duck(s.length * 70); }
 
-// ---- the question pool: unused first, never a thrown-out one ----
-// drawn for this game but not necessarily seen yet; only what reaches the screen counts as used
+// ---- the question pool: a fresh shuffle every game, like a deck of cards; never a thrown-out one ----
+// held stops a repeat inside one game
 var held = {};
-function seen(q) { saved.used[q.key] = 1; keep(); }
 function draw(kind, n) {
   var list = kind === 'songs' ? PACK.songs : PACK[kind], keyOf = function (x) { return kind + ':' + (kind === 'songs' ? x[4] : x[0]); };
   var ok = list.filter(function (x) { var k = keyOf(x); return !held[k] && !saved.banned[k] && !(kind === 'songs' && saved.dead[x[4]]); });
-  var fresh = ok.filter(function (x) { return !saved.used[keyOf(x)]; });
-  if (fresh.length < n) { ok.forEach(function (x) { delete saved.used[keyOf(x)]; }); fresh = ok; }
-  var got = shuffle(fresh.slice()).slice(0, n);
-  got.forEach(function (x) { held[keyOf(x)] = 1; }); keep();
+  var got = shuffle(ok.slice()).slice(0, n);
+  got.forEach(function (x) { held[keyOf(x)] = 1; });
   return got;
 }
 function others(answer, pool, n) {
@@ -278,7 +275,7 @@ function dropMusic() {
   for (var i = ri; i < rounds.length; i++) if (TYPES[rounds[i].type].music) { var t = spare.pop() || 'trivia'; rounds[i] = {type: t, items: draw(t, PER)}; }
   clearTimers(); S = {scr: 'intro', title: 'No music today', line: ytState}; say('The music is broken. Moving on.'); sync(); later(5000, intro);
 }
-function open() { seen(Q); S.open = true; S.openAt = Date.now(); sync(); }
+function open() { S.open = true; S.openAt = Date.now(); sync(); }
 function buzz(p) {
   if (S.scr !== 'ask' || !S.open || Q.all || Q.final || S.buzzer || p.out) return;
   S.buzzer = p; S.pickLeft = 4; S.fast = Date.now() - S.openAt < 8000; if (Q.song) pauseClip();
@@ -370,7 +367,7 @@ function standings() {
   S = {scr: 'standings', left: 10};
   var r = ranked(); say(r.length > 1 ? r[0].name + ' is winning. ' + r[r.length - 1].name + ', what the hell.' : 'Here is your score.'); sync();
 }
-function showFinal() { seen(Q); S.betsIn = true; S.left = S.time = 30; players.forEach(function (p) { if (p.bet === null) p.bet = 0; }); say(Q.text); sync(); }
+function showFinal() { S.betsIn = true; S.left = S.time = 30; players.forEach(function (p) { if (p.bet === null) p.bet = 0; }); say(Q.text); sync(); }
 function finish() {
   var best = players.slice().sort(function (a, b) { return b.score - a.score; });
   S = {scr: 'end', winner: best.length ? best[0].name : ''};
