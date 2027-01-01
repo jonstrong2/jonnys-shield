@@ -281,7 +281,7 @@ function dropMusic() {
 function open() { seen(Q); S.open = true; S.openAt = Date.now(); sync(); }
 function buzz(p) {
   if (S.scr !== 'ask' || !S.open || Q.all || Q.final || S.buzzer || p.out) return;
-  S.buzzer = p; S.pickLeft = 10; S.fast = Date.now() - S.openAt < 8000; if (Q.song) pauseClip();
+  S.buzzer = p; S.pickLeft = 4; S.fast = Date.now() - S.openAt < 8000; if (Q.song) pauseClip();
   ding(true); say(p.name); sync();
 }
 function choose(p, i) {
@@ -495,7 +495,7 @@ function html() {
     h = gap(140) + '<p class="teal mono" style="font-size:44px">ROUND ' + (ri + 1) + ' OF ' + rounds.length + '</p>' + gap(20) + '<div class="banner huge slam">' + esc(S.title) + '</div>' + gap(40) + '<p class="late" style="font-size:36px">' + esc(S.line) + '</p>' + gap(60) + chips();
   } else if (S.scr === 'ask') {
     h = askScreen() + '<div style="position:absolute;left:0;right:0;bottom:46px">';
-    if (S.buzzer) h += '<p style="font-size:30px">Choices are on <b style="color:' + S.buzzer.color + '">' + esc(S.buzzer.name) + '\'s phone</b>. No peeking.</p>' + gap(10) + bar(S.pickLeft / 10);
+    if (S.buzzer) h += '<p style="font-size:30px">Choices are on <b style="color:' + S.buzzer.color + '">' + esc(S.buzzer.name) + '\'s phone</b>. No peeking.</p>' + gap(10) + bar(S.pickLeft / 4);
     else { if (S.flash && !Q.all) h += '<p class="pink" style="font-size:26px;padding:0 60px">' + esc(S.flash) + '</p>' + gap(10); if (S.open) h += bar(S.left / S.time); }
     h += '</div>';
   } else if (S.scr === 'reveal') {
