@@ -250,7 +250,63 @@ function questUpdate(dt) {
   if (level < 5 && players.some(function (p) { return !p.bubble && p.x > L.end - 0.8; })) {
     screen = 'done'; screenAt = t; saved.unlocked = Math.max(saved.unlocked, level + 2); keep(); jingle([0, 4, 7, 12, 7, 12, 16, 19]); cheer('Hooray!', 'Hooray! ' + th.name + ' is safe!');
   }
-  if (boss && boss.dead && t - boss.dead > 3) { screen = 'ending'; screenAt = t; saved.unlocked = 6; keep(); jingle([0, 4, 7, 12, 16, 19, 24, 19, 24]); say('You did it! You saved Olive! Hooray, Queen Elsie!'); }
+  if (boss && boss.dead && t - boss.dead > 3) { screen = 'ending'; screenAt = t; saved.unlocked = 6; keep(); startRescue(); }
+}
+// ---------- the rescue: Olive hops out, Elsie hugs him, and a heart closes over them ----------
+var rescue = null;
+function startRescue() {
+  var x = L.end + 9, queen = null, friends = [];
+  players.forEach(function (p) { p.bubble = null; p.safe = 0; if (p.who === 0) queen = p.m; else friends.push(p.m); });
+  if (!queen) { queen = buildQueen(); scene.add(queen); queen.position.set(x - 5, L.endY, 0); }
+  rescue = {x: x, queen: queen, friends: friends, from: Math.min(queen.position.x, x - 1), ffrom: friends.map(function (m) { return Math.min(m.position.x, x - 2.4); }), olive: olive.position.x, cam: {x: camera.position.x, y: camera.position.y, z: camera.position.z}, cue: 0};
+  banner = null; jingle([0, 4, 7, 12, 16]); say('Olive! You are free!');
+}
+function smooth(v) { v = clamp(v, 0, 1); return v * v * (3 - 2 * v); }
+function rescueDraw() {
+  var r = rescue, e = t - screenAt, walk = smooth(e / 2.2), hug = smooth((e - 2.2) / 0.6), q = r.queen, y = L.endY;
+  if (e > 2.4 && r.cue < 1) { r.cue = 1; jingle([12, 16, 19, 24]); say('Warm hugs!'); }
+  if (e > 8.4 && r.cue < 2) { r.cue = 2; jingle([0, 4, 7, 12, 16, 19, 24, 19, 24]); say('You did it! You saved Olive! Hooray, Queen Elsie!'); }
+  q.visible = true; q.position.set(r.from + (r.x - 0.45 - r.from) * walk, y, 0); q.rotation.y = 1.1;
+  pose(q, {run: walk < 1, seed: 0});
+  var u = q.userData;
+  if (hug) {
+    u.torso.rotation.x = 0.34 * hug; u.head.rotation.z = 0.22 * hug;
+    u.arms.forEach(function (a, i) { var in_ = i ? 1 : -1; a.up.rotation.set(-1.0 * hug, 0, in_ * 0.2 * hug + (i ? -0.22 : 0.22) * (1 - hug)); a.low.rotation.set(-0.35 * hug, 0, in_ * 0.6 * hug); });
+  } else { u.torso.rotation.x = 0; u.head.rotation.z = 0; }
+  olive.position.set(r.olive + (r.x + 0.5 - r.olive) * walk, y + (walk < 1 ? Math.abs(Math.sin(e * 9)) * 0.6 : 0), 0);
+  olive.rotation.y = -0.75; olive.userData.head.rotation.z = walk < 1 ? Math.sin(e * 9) * 0.2 : -0.24 * hug + Math.sin(t * 3) * 0.04;
+  r.friends.forEach(function (m, i) { m.visible = true; m.position.set(r.ffrom[i] + (r.x - 2.6 - r.ffrom[i]) * walk, y, -0.6); m.rotation.y = 0.9; pose(m, {run: walk < 1, wave: walk === 1, seed: 1}); });
+  players.forEach(function (p) { p.mark.visible = false; });
+  var k = smooth(e / 2.6);
+  camera.position.set(r.cam.x + (r.x - r.cam.x) * k, r.cam.y + (y + 2.1 - r.cam.y) * k, r.cam.z + (9 - r.cam.z) * k);
+  camera.lookAt(camera.position.x, camera.position.y - 0.4, 0);
+  var unit = H / (0.689 * camera.position.z);
+  layers(th.id, {x: camera.position.x * unit, rise: Math.max(0, camera.position.y - 3.4) * unit * 0.8});
+  moveBackdrop(back3d, camera.position.x, camera.position.y, 0, t, 0.016);
+}
+function heartPath(x, y, s) {
+  c.moveTo(x, y + s * 0.9);
+  c.bezierCurveTo(x - s * 0.5, y + s * 0.5, x - s * 1.15, y + s * 0.1, x - s * 1.15, y - s * 0.35);
+  c.bezierCurveTo(x - s * 1.15, y - s * 0.95, x - s * 0.3, y - s * 1.05, x, y - s * 0.45);
+  c.bezierCurveTo(x + s * 0.3, y - s * 1.05, x + s * 1.15, y - s * 0.95, x + s * 1.15, y - s * 0.35);
+  c.bezierCurveTo(x + s * 1.15, y + s * 0.1, x + s * 0.5, y + s * 0.5, x, y + s * 0.9);
+  c.closePath();
+}
+function heart(x, y, s, color, a) { c.save(); c.globalAlpha = a; c.fillStyle = color; c.beginPath(); heartPath(x, y, s); c.fill(); c.restore(); }
+function rescueOverlay() {
+  var e = t - screenAt, v = new T.Vector3(rescue.x, L.endY + 1.6, 0).project(camera), x = (v.x + 1) / 2 * W, y = (1 - v.y) / 2 * H;
+  if (e > 2.5) for (var i = 0; i < 14; i++) { var age = (e - 2.5 - i * 0.28) % 3.9; if (e - 2.5 > i * 0.28) heart(x + Math.sin(i * 2.4) * 190 + Math.sin(age * 3 + i) * 16, y - 60 - age * 95, 13 + i % 4 * 5, i % 2 ? '#ff5f8f' : '#ff9ab8', clamp(1 - age / 3.9, 0, 1)); }
+  if (e < 5.2) return;
+  // the iris: closes to a heart round the hug, holds a beat, then shuts
+  var s = e < 6.6 ? 1500 - (1500 - 250) * smooth((e - 5.2) / 1.4) : e < 7.6 ? 250 : 250 * (1 - smooth((e - 7.6) / 0.8));
+  c.save(); c.fillStyle = '#3a0620'; c.beginPath(); c.rect(0, 0, W, H); if (s > 1) heartPath(x, y, s); c.fill('evenodd');
+  if (s > 1) { c.strokeStyle = '#ff5f8f'; c.lineWidth = 10; c.beginPath(); heartPath(x, y, s); c.stroke(); }
+  c.restore();
+  if (e < 8.4) return;
+  var grow = smooth((e - 8.4) / 0.5);
+  heart(W / 2, 280, (170 + Math.sin(t * 4) * 7) * grow, '#ff5f8f', 1);
+  text('You saved Olive!', W / 2, 540, 72, '#ffe27a'); text('The End', W / 2, 622, 40, '#ffd0dc');
+  if (e > 9.4) text('A: home', W / 2, 690, 24, '#ffd0dc');
 }
 function damage(f, n) { f.hp -= n; f.hit = t; tone(-2, 0, 0.1, 'square', 0.08, 0.5); if (f.hp <= 0 && !f.dead) freezeFoe(f); }
 function hitBoss(n) {
@@ -516,7 +572,7 @@ function press(id, k) {
     return;
   }
   if (screen === 'done') { if (ok && t - screenAt > 1.5) startLevel(level + 1); return; }
-  if (screen === 'ending') { if (ok && t - screenAt > 3) home(); return; }
+  if (screen === 'ending') { if (ok && t - screenAt > 9.4) home(); return; }
   if (screen === 'over') { if (t - screenAt > 1) { if (ok) startRun(); else if (k === 'b') home(); } return; }
   if (k === 'start') { paused = true; row = 0; return; }
   if (screen === 'run') {
@@ -628,11 +684,11 @@ function draw() {
     text('◀ ▶ level    ▲▼ sister    A go    In a level:  A jump, B ice', W / 2, 628, 24, '#bfefff');
     if (inviteImage && players.length < 2) c.drawImage(inviteImage, W - 200, 470, 100, 100);
   } else if (screen === 'play' || screen === 'done' || screen === 'ending') {
-    players.forEach(function (p, i) { var x = i ? W - 30 : 30, al = i ? 'right' : 'left'; text(HEROES[p.who].name, x, 34, 30, HEROES[p.who].color, al); hearts(p.hearts, 5, x, 74, al, '#ff6a8a'); text('❄ ' + p.flakes, x, 118, 30, '#bff4ff', al); });
+    if (screen !== 'ending') players.forEach(function (p, i) { var x = i ? W - 30 : 30, al = i ? 'right' : 'left'; text(HEROES[p.who].name, x, 34, 30, HEROES[p.who].color, al); hearts(p.hearts, 5, x, 74, al, '#ff6a8a'); text('❄ ' + p.flakes, x, 118, 30, '#bff4ff', al); });
     if (boss && boss.awake && !boss.dead) { box(340, 40, 600, 30, '#200808', '#ffd0a0'); if (boss.hp > 0) box(344, 44, 592 * boss.hp / boss.max, 22, '#ff5a14'); text('THE FIRE KING', W / 2, 96, 30, '#ffb070'); }
     players.forEach(function (p) { if (p.bubble && p.bubble.k >= 1 && screen === 'play') text('Press A to pop!', W / 2, 650, 40, '#bff4ff'); });
     if (screen === 'done') { box(340, 230, 600, 250, 'rgba(6,16,52,0.85)', '#8fe8ff'); text('Well done!', W / 2, 300, 72, '#bff4ff'); text(th.name + ' is safe', W / 2, 372, 32); if (t - screenAt > 1.5) text('A: onward!', W / 2, 440, 34, '#ffe27a'); }
-    if (screen === 'ending') { logoDraw(); text('You saved Olive!', W / 2, 590, 66, '#ffe27a'); text('The End', W / 2, 650, 34); if (t - screenAt > 3) text('A: home', W / 2, 695, 24, '#bfefff'); for (var i = 0; i < 40; i++) star((i * 197 + t * 30) % W, (i * 83 + t * (60 + i % 5 * 20)) % H, 10, 0.8); }
+    if (screen === 'ending') rescueOverlay();
   } else {
     var dist = Math.floor(-run.z);
     hearts(run.hearts, 3, 30, 44, 'left', '#ff6a8a'); text('🥕 ' + run.carrots + '   🍎 ' + run.apples, 30, 96, 36, '#fff', 'left');
@@ -664,7 +720,7 @@ function step(dt) {
   if (screen === 'run') runUpdate(dt);
   if (screen === 'title' || screen === 'pick') showDraw3d(dt);
   else if (screen === 'run' || screen === 'over') runDraw3d(dt);
-  else { questDraw3d(dt); if (screen !== 'play' && boss) bossUpdate(dt); }
+  else { questDraw3d(dt); if (screen !== 'play' && boss) bossUpdate(dt); if (screen === 'ending') rescueDraw(); }
   anim.forEach(function (f) { var s = 1 + Math.sin(t * 17 + f.userData.flame) * 0.18; f.scale.set(1, s, 1); });
   bits = bits.filter(function (b) {
     b.life -= dt; b.vy -= 18 * dt; b.m.position.x += b.vx * dt; b.m.position.y += b.vy * dt; b.m.position.z += b.vz * dt; b.m.rotation.x += dt * 8; b.m.rotation.y += dt * 6;

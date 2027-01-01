@@ -131,7 +131,7 @@ function person(o) {
   var root = new T.Group(), body = group(root), skin = plain('skin' + o.key, o.skin), hair = tmat(hairTex(o.key, o.hair)), boot = plain('boot' + o.key, o.boot), sleeve = plain('sleeve' + o.key, o.sleeve), leg = plain('leg' + o.key, o.leg);
   var hips = group(body, 0, 1.12, 0);
   var legs = [-1, 1].map(function (d) {
-    var thigh = group(hips, 0, -0.05, d * 0.13);
+    var thigh = group(hips, -d * 0.13, -0.05, 0);
     loft(thigh, [[-0.5, 0.085, 0.085], [0.04, 0.13, 0.13]], 8, leg);
     var shin = group(thigh, 0, -0.5, 0);
     loft(shin, [[-0.5, 0.08, 0.08], [-0.2, 0.11, 0.11], [0.03, 0.085, 0.085]], 8, boot);
@@ -147,7 +147,7 @@ function person(o) {
   loft(torso, [[0.63, 0.07, 0.07], [0.76, 0.065, 0.065]], 8, skin, false);
   loft(torso, [[0.52, 0.3, 0.2], [0.62, 0.23, 0.16], [0.68, 0.12, 0.1]], 12, o.furTrim, false);
   var arms = [-1, 1].map(function (d) {
-    var up = group(torso, 0, 0.5, d * 0.29);
+    var up = group(torso, -d * 0.29, 0.5, 0);
     ico(up, sleeve, 0, -0.02, 0, 0.15, 0.17, 0.15); loft(up, [[-0.36, 0.06, 0.06], [0, 0.085, 0.085]], 8, sleeve);
     var low = group(up, 0, -0.36, 0);
     loft(low, [[-0.3, 0.05, 0.05], [0.02, 0.066, 0.066]], 8, sleeve); loft(low, [[-0.34, 0.07, 0.07], [-0.27, 0.065, 0.065]], 8, o.furTrim);
