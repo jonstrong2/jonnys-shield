@@ -43,7 +43,7 @@ public class ArcadeActivity extends Activity {
         setContentView(web);
         String game = getIntent().getStringExtra("game");
         if (game == null) game = "drift";
-        kid = game.equals("elsie") || game.equals("eleanor") || game.equals("blocks") || game.equals("pepper") || game.equals("demons");
+        kid = game.equals("elsie") || game.equals("eleanor") || game.equals("blocks") || game.equals("pepper") || game.equals("demons") || game.equals("freezing");
         if (kid) {
             voice = new Voice(this);
             voice.quit = new Runnable() {
