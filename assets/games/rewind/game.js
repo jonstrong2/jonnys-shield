@@ -45,13 +45,16 @@ function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return '&#'
 function say(s) { TVB.say(s); duck(s.length * 70); }
 
 // ---- the question pool: unused first, never a thrown-out one ----
+// drawn for this game but not necessarily seen yet; only what reaches the screen counts as used
+var held = {};
+function seen(q) { saved.used[q.key] = 1; keep(); }
 function draw(kind, n) {
   var list = kind === 'songs' ? PACK.songs : PACK[kind], keyOf = function (x) { return kind + ':' + (kind === 'songs' ? x[4] : x[0]); };
-  var ok = list.filter(function (x) { var k = keyOf(x); return !saved.banned[k] && !(kind === 'songs' && saved.dead[x[4]]); });
+  var ok = list.filter(function (x) { var k = keyOf(x); return !held[k] && !saved.banned[k] && !(kind === 'songs' && saved.dead[x[4]]); });
   var fresh = ok.filter(function (x) { return !saved.used[keyOf(x)]; });
   if (fresh.length < n) { ok.forEach(function (x) { delete saved.used[keyOf(x)]; }); fresh = ok; }
   var got = shuffle(fresh.slice()).slice(0, n);
-  got.forEach(function (x) { saved.used[keyOf(x)] = 1; }); keep();
+  got.forEach(function (x) { held[keyOf(x)] = 1; }); keep();
   return got;
 }
 function others(answer, pool, n) {
@@ -88,6 +91,7 @@ function make(type, item) {
   return q;
 }
 function buildRounds() {
+  held = {};
   var music = shuffle(['song', 'who', 'year']).slice(0, musicDead ? 0 : 2 + rand(2));
   var text = shuffle(['trivia', 'headlines', 'bad', 'emoji', 'first', 'fake', 'price']).slice(0, MODE_ROUNDS - music.length);
   var all = shuffle(music.concat(text));
@@ -247,7 +251,7 @@ function dropMusic() {
   for (var i = ri; i < rounds.length; i++) if (TYPES[rounds[i].type].music) { var t = spare.pop() || 'trivia'; rounds[i] = {type: t, items: draw(t, PER)}; }
   clearTimers(); S = {scr: 'intro', title: 'No music today', line: ytState}; say('The music is broken. Moving on.'); sync(); later(5000, intro);
 }
-function open() { S.open = true; S.openAt = Date.now(); sync(); }
+function open() { seen(Q); S.open = true; S.openAt = Date.now(); sync(); }
 function buzz(p) {
   if (S.scr !== 'ask' || !S.open || Q.all || Q.final || S.buzzer || p.out) return;
   S.buzzer = p; S.pickLeft = 10; S.fast = Date.now() - S.openAt < 8000; if (Q.song) pauseClip();
@@ -329,7 +333,7 @@ function finalRound() {
   S = {scr: 'ask', open: true, betsIn: false, time: 25, left: 25, flags: {}};
   say('Final Mixtape. The topic is ' + Q.topic.toLowerCase() + '. Place your bets.'); sync();
 }
-function showFinal() { S.betsIn = true; S.left = S.time = 30; players.forEach(function (p) { if (p.bet === null) p.bet = 0; }); say(Q.text); sync(); }
+function showFinal() { seen(Q); S.betsIn = true; S.left = S.time = 30; players.forEach(function (p) { if (p.bet === null) p.bet = 0; }); say(Q.text); sync(); }
 function finish() {
   var best = players.slice().sort(function (a, b) { return b.score - a.score; });
   S = {scr: 'end', winner: best.length ? best[0].name : ''};
