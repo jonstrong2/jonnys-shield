@@ -41,12 +41,30 @@ app.addEventListener('pointerdown', function (e) {
   if (m === 'join') { var name = document.getElementById('name').value.replace(/\|/g, '').trim(); if (!name) return; localStorage.pname = name; send('j|' + token + '|' + name); }
   else send(m);
 });
+var heard = 0;
+function lost() { shown = ''; app.innerHTML = '<h1>Finding the TV...</h1><p>Stay on the same Wi-Fi. If this sticks, scan the code on the TV again.</p>'; }
+// drop whatever connection there was and start a clean one: a sleeping phone often holds a dead one
 function connect() {
-  ws = new WebSocket('ws://' + location.host + '/ws' + location.search);
-  ws.onopen = function () { if (localStorage.pname) send('j|' + token + '|' + localStorage.pname); else send('h'); };
-  ws.onmessage = function (e) { try { draw(JSON.parse(e.data)); } catch (x) {} };
-  ws.onclose = function () { shown = ''; app.innerHTML = '<h1>Lost the TV</h1><p>Trying again...</p>'; setTimeout(connect, 1500); };
+  if (ws) { ws.onopen = ws.onmessage = ws.onclose = null; try { ws.close(); } catch (e) {} }
+  heard = Date.now();
+  var mine = ws = new WebSocket('ws://' + location.host + '/ws' + location.search);
+  mine.onopen = function () { heard = Date.now(); if (localStorage.pname) send('j|' + token + '|' + localStorage.pname); else send('h'); };
+  mine.onmessage = function (e) { heard = Date.now(); if (e.data === 'hb') return; try { draw(JSON.parse(e.data)); } catch (x) {} };
+  mine.onclose = function () { lost(); heard = Date.now() - 4500; };
 }
-setInterval(function () { send('hb'); }, 3000);
+setInterval(function () {
+  if (document.hidden) return;
+  send('hb');
+  if (Date.now() - heard > 6000) { lost(); connect(); }
+}, 2000);
+function back() { if (!document.hidden) connect(); }
+document.addEventListener('visibilitychange', back);
+addEventListener('pageshow', function (e) { if (e.persisted) back(); });
+addEventListener('online', back);
+// full screen needs a tap, so every tap puts it back if it has gone
+addEventListener('click', function () {
+  var d = document.documentElement;
+  if (!document.fullscreenElement && d.requestFullscreen) d.requestFullscreen({navigationUI: 'hide'}).catch(function () {});
+});
 connect();
 </script>

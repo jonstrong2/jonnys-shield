@@ -163,13 +163,13 @@ function ph(c, text) {
   if (w[0] === 'h') { if (!p) TVB.send(c, JSON.stringify({scr: 'name'})); else tell(p); return; }
   if (w[0] === 'j') {
     var token = w[1], name = (w.slice(2).join(' ').trim() || 'Player').slice(0, 12);
-    var old = players.filter(function (x) { return x.token === token; })[0];
+    var old = players.filter(function (x) { return x.token === token; })[0] || players.filter(function (x) { return !x.conn && x.name.toLowerCase() === name.toLowerCase(); })[0];
     if (!old) {
       if (players.length >= 8) { TVB.send(c, JSON.stringify({scr: 'wait', title: 'The game is full'})); return; }
       old = {token: token, name: name, score: 0, color: COLORS[players.length], steals: 0, fastest: 0};
       players.push(old);
     }
-    old.name = name; old.conn = c; conns[c] = old; ding(true); sync(); return;
+    old.token = token; old.name = name; old.conn = c; conns[c] = old; ding(true); sync(); return;
   }
   if (!p) return;
   if (w[0] === 'b') buzz(p);
@@ -362,7 +362,7 @@ function invite(img, url) { window.qr = img; window.url = url; render(); }
 var last = Date.now(), shown = '';
 function tick() {
   var now = Date.now(), dt = Math.min(500, now - last); last = now;
-  band();
+  band(); fit();
   if (clip && clip.sought && !clip.ready && Date.now() - clip.since > 6000) ready();
   if (paused) return;
   var s = dt / 1000;
@@ -429,6 +429,7 @@ function html() {
     }).join('') + '</div>' + gap(60) + '<p style="font-size:30px">Rematch from ' + esc((host() || order[0]).name) + '\'s phone, or press A</p>';
   } else if (S.scr === 'paused') h = gap(230) + '<p class="title">PAUSED</p>' + gap(30) + '<p style="font-size:30px">A or Start to carry on. Back twice to quit.</p>';
   if (Date.now() - quitAt < 3000) h += '<p style="position:absolute;top:40%;left:0;right:0;font-size:40px;background:#000c;padding:24px">Press Back again to quit</p>';
+  if (window.qr && (S.scr === 'intro' || S.scr === 'paused')) h += '<div style="position:absolute;right:24px;bottom:44px"><img src="' + window.qr + '" style="width:130px;height:130px;border-radius:8px;image-rendering:pixelated"><p class="dim" style="font-size:16px">Dropped? Scan again</p></div>';
   return h + '<div class="stripes"></div>';
 }
 function priceText(c) { var t = Q.text || ''; return /\(cents\)|in cents/.test(t) ? c + '¢' : '$' + c; }
@@ -438,6 +439,11 @@ function render() {
   if (shape !== shown) { shown = shape; $('ui').innerHTML = h; return; }
   var w = h.match(/<i style="width:([\d.]+)%/), el = document.querySelector('.bar i'); if (w && el) el.style.width = w[1] + '%';
 }
-function fit() { var k = Math.min(innerWidth / 1280, innerHeight / 720); $('stage').style.transform = 'scale(' + k + ')'; }
+var size = '';
+function fit() {
+  var d = document.documentElement, w = Math.min(innerWidth, d.clientWidth) || 1280, h = Math.min(innerHeight, d.clientHeight) || 720, k = Math.min(w / 1280, h / 720);
+  if (size !== w + 'x' + h) { size = w + 'x' + h; var s = $('stage').style; s.left = (w - 1280 * k) / 2 + 'px'; s.top = (h - 720 * k) / 2 + 'px'; s.transform = 'scale(' + k + ')'; }
+  if (scrollX || scrollY) scrollTo(0, 0);
+}
 addEventListener('resize', fit); fit();
 render(); loadYT(); setInterval(tick, 100);

@@ -40,6 +40,8 @@ public class RewindActivity extends Activity {
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
+        web.setVerticalScrollBarEnabled(false);
+        web.setHorizontalScrollBarEnabled(false);
         setContentView(web);
         voice = new Voice(this, 1.1f, 1.08f);
         web.addJavascriptInterface(new Object() {
@@ -73,7 +75,8 @@ public class RewindActivity extends Activity {
             }
             public void message(PhoneServer.Phone p, String text) {
                 String id = ids.get(p);
-                if (id != null && !text.equals("hb") && text.length() < 100) js("ph('" + id + "'," + JSONObject.quote(text) + ")");
+                if (text.equals("hb")) p.send("hb");  // so the phone can tell the line is still good
+                else if (id != null && text.length() < 100) js("ph('" + id + "'," + JSONObject.quote(text) + ")");
             }
             public void closed(PhoneServer.Phone p) {
                 String id = ids.remove(p);
@@ -132,6 +135,8 @@ public class RewindActivity extends Activity {
             case KeyEvent.KEYCODE_BACK: k = "back"; break;
             case KeyEvent.KEYCODE_DPAD_CENTER: case KeyEvent.KEYCODE_ENTER: case KeyEvent.KEYCODE_BUTTON_A: k = "a"; break;
             case KeyEvent.KEYCODE_DPAD_UP: k = "up"; break;
+            // unused, but left to the page they would scroll it
+            case KeyEvent.KEYCODE_DPAD_DOWN: case KeyEvent.KEYCODE_DPAD_LEFT: case KeyEvent.KEYCODE_DPAD_RIGHT: k = "none"; break;
             case KeyEvent.KEYCODE_BUTTON_START: case KeyEvent.KEYCODE_MENU:
             case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE: k = "start"; break;
             default: return super.dispatchKeyEvent(e);
