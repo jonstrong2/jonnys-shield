@@ -2,11 +2,20 @@
 var view = document.getElementById('gl'), hud = document.getElementById('hud'), c = hud.getContext('2d'), W = 1280, H = 720;
 hud.width = W; hud.height = H;
 var renderer = new T.WebGLRenderer({canvas: view, antialias: true, powerPreference: 'high-performance'});
-renderer.setPixelRatio(1); renderer.setSize(W, H, false);
-var camera = new T.PerspectiveCamera(33.5, W / H, 0.5, 300);
-camera.position.set(0, 23, 22.5); camera.lookAt(0, 0, -0.4);
+renderer.setPixelRatio(1); renderer.setSize(854, 480, false);  // drawn small and scaled up, like the old consoles
+view.style.imageRendering = 'pixelated';
+var LIN = !!T.SRGBColorSpace;
+var camera = new T.PerspectiveCamera(36, W / H, 0.5, 300), cam = {x: 0, z: 0, d: 1};
+// one camera for both: it follows the middle of the band and backs off as they spread out. Up on the stick is always up on screen.
+function aim(dt) {
+  var n = players.length, mx = 0, mz = 0, spread = 0;
+  players.forEach(function (p) { mx += p.x / n; mz += p.z / n; });
+  if (n > 1) spread = Math.max(Math.abs(players[0].x - players[1].x) / 20, Math.abs(players[0].z - players[1].z) / 13);
+  var k = Math.min(1, dt * 4); cam.x += (mx * 0.55 - cam.x) * k; cam.z += (mz * 0.45 - cam.z) * k; cam.d += (0.8 + spread * 0.32 + (boss ? 0.14 : 0) - cam.d) * k;
+  camera.position.set(cam.x, 15.5 * cam.d, cam.z + 19 * cam.d); camera.lookAt(cam.x, 1.2, cam.z - 0.8);
+}
 
-var STAGES = 6, TALK = 2.5;
+var STAGES = 6, RANGE = 3, TALK = 2.5;
 var scene, venue, venueAt = 0, t = 0, screen = 'title', paused = false, pausePick = 0, players = [], demons = [], shots = [], bits = [], fans = [],
   boss = null, stage = 1, tour = 1, meter = 0, gifts = [], giftPick = 1, giftOwner = 0, screenAt = 0, banner = null, inviteImage = null, order = [], chorusAt = -9;
 var saved = {tours: 0};
@@ -22,15 +31,15 @@ function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
 function shuffle(a) { for (var i = a.length - 1; i > 0; i--) { var j = Math.random() * (i + 1) | 0, x = a[i]; a[i] = a[j]; a[j] = x; } return a; }
 
 var GIFTS = [
-  {id: 'triple', name: 'Triple Notes', say: 'Three notes at once!', icon: '🎶', max: 2},
-  {id: 'big', name: 'Giant Notes', say: 'Giant notes!', icon: '🔊', max: 3},
-  {id: 'fast', name: 'Dance Shoes', say: 'Super fast shoes!', icon: '👟', max: 3},
-  {id: 'quick', name: 'Quick Singing', say: 'Sing faster!', icon: '⚡', max: 3},
+  {id: 'wave', name: 'Sound Waves', say: 'Your sword shoots sound waves!', icon: '🌊', max: 2},
+  {id: 'big', name: 'Longer Blade', say: 'A longer sword!', icon: '🗡️', max: 3},
+  {id: 'fast', name: 'Dance Boots', say: 'Super fast boots!', icon: '👢', max: 3},
+  {id: 'quick', name: 'Quick Slash', say: 'Swing faster!', icon: '⚡', max: 3},
   {id: 'heart', name: 'Extra Heart', say: 'One more heart!', icon: '💖', max: 4},
   {id: 'shield', name: 'Bubble Shield', say: 'A bubble shield!', icon: '🫧', max: 1},
   {id: 'pet', name: 'Glow Puppy', say: 'A glow puppy friend!', icon: '🐶', max: 2},
   {id: 'spin', name: 'Super Spin', say: 'A super spin!', icon: '🌀', max: 3},
-  {id: 'pierce', name: 'Rainbow Notes', say: 'Rainbow notes go right through!', icon: '🌈', max: 1}];
+  {id: 'power', name: 'Rainbow Blade', say: 'A rainbow sword!', icon: '🌈', max: 2}];
 
 // ---------- players ----------
 function padInput() { return {x: 0, y: 0, cx: 0, cy: 0, a: 0, b: 0, l: 0, r: 0, start: 0, hop: 0}; }
@@ -44,26 +53,25 @@ function join(id) {
 }
 function maxHearts(p) { return (p.easy ? 5 : 4) + (p.gift.heart || 0); }
 function startTour() {
-  stage = 1; meter = 0; order = shuffle([0, 1, 2, 3, 4]);
+  fadeAt = t; stage = 1; meter = 0; order = shuffle([0, 1, 2, 3, 4]);
   players.forEach(function (p) { p.gift = {}; p.hp = maxHearts(p); });
   startStage();
 }
 function startStage() {
-  screen = 'play'; screenAt = t; wave = null; screenDone = 0; demons = []; shots = []; bits = []; fans = []; boss = null;
-  scene = new T.Scene();
-  venueAt = order[(stage - 1) % 5];
+  screen = 'play'; screenAt = t; wave = null; demons = []; shots = []; bits = []; fans = []; boss = null;
+  scene = new T.Scene(); cleared = 0; doorOpen = 0; trails = [];
+  venueAt = stage === STAGES ? 5 : order[(stage - 1) % 5];
   var v = VENUES[venueAt];
-  scene.background = new T.Color(v.sky); scene.fog = new T.Fog(v.sky, 45, 80);
-  scene.add(new T.HemisphereLight('#ffffff', '#6a5a9a', 0.9));
-  var sun = new T.DirectionalLight('#ffffff', 0.45); sun.position.set(5, 12, 8); scene.add(sun);
-  venue = buildVenue(v); scene.add(venue);
+  scene.background = new T.Color(v.sky); scene.fog = new T.Fog(v.sky, 38, 70);
+  lights(scene, v.amb);
+  venue = buildRoom(v); scene.add(venue);
   players.forEach(function (p, i) {
-    p.x = players.length > 1 ? (i ? 2 : -2) : 0; p.z = 4; p.vx = p.vz = 0; p.cool = 0; p.safe = 2; p.bubble = 0; p.spinAt = -9; p.spinReady = 0;
+    p.x = players.length > 1 ? (i ? 2 : -2) : 0; p.z = 4.5; p.face = Math.PI; p.dir = {x: 0, y: -1}; p.swing = null; p.combo = 0; p.yaw = Math.PI; p.vx = p.vz = 0; p.cool = 0; p.safe = 2; p.bubble = 0; p.spinAt = -9; p.spinReady = 0;
     p.hp = Math.max(p.hp, maxHearts(p) - 1); p.shield = !!p.gift.shield;
-    p.model = buildSinger(p.who, p.outfit); p.model.scale.setScalar(1.3); scene.add(p.model);
+    p.model = buildSinger(p.who, p.outfit); p.model.scale.setScalar(1.12); p.model.rotation.y = p.yaw; scene.add(p.model); makeTrail(p);
     p.mark = add(scene, RING, glow(SINGERS[p.who].main), 0, 0.05, 0, 0.8); p.mark.rotation.x = -Math.PI / 2;
-    p.shieldMesh = add(scene, BALL, glow('#bdf3ff', 0.22), 0, 1.1, 0, 1.35);
-    p.bubbleMesh = add(scene, BALL, glow('#bdf3ff', 0.45), 0, 1.5, 0, 1.6);
+    p.shieldMesh = add(scene, new T.IcosahedronGeometry(1, 1), glow('#bdf3ff', 0.18), 0, 1.7, 0, 1.6);
+    p.bubbleMesh = add(scene, new T.IcosahedronGeometry(1, 1), glow('#bdf3ff', 0.35), 0, 2, 0, 2);
     p.pets = [];
     for (var k = 0; k < (p.gift.pet || 0); k++) {
       var pet = new T.Group(), col = glow('#fff3a0');
@@ -73,21 +81,21 @@ function startStage() {
   });
   var isBoss = stage === STAGES;
   if (isBoss) {
-    var kind = (tour - 1) % 3, hp = 60 * (players.length > 1 ? 1.6 : 1) * (1 + Math.min(tour - 1, 4) * 0.2);
-    boss = {kind: kind, x: 0, z: -3.5, hp: hp, max: hp, r: 2.2, cool: 3, turn: 0, hit: 0, m: buildBoss(kind)};
+    var kind = (tour - 1) % 3, hp = 70 * (players.length > 1 ? 1.6 : 1) * (1 + Math.min(tour - 1, 4) * 0.2);
+    boss = {kind: kind, x: 0, z: -3.5, hp: hp, max: hp, r: 1.9, cool: 3, turn: 0, hit: 0, m: buildBoss(kind)};
     scene.add(boss.m); cheer(BOSSES[kind].name + '!', 'Uh oh! It is ' + BOSSES[kind].name + '! Sing together!');
   } else {
     var n = 4 + stage + Math.min(tour - 1, 3) + (players.length > 1 ? 3 : 0), kinds = ['imp', 'hopper', 'puffer', 'ghost'].slice(0, Math.min(4, 1 + stage));
     wave = {n: Math.ceil(n * 0.75), kinds: kinds};
-    for (var i = 0; i < n; i++) spawn(i < kinds.length ? kinds[i] : kinds[Math.random() * kinds.length | 0], rand(-11, 11), rand(-6, 0), 1 + i * 0.35);
+    for (var i = 0; i < n; i++) spawn(i < kinds.length ? kinds[i] : kinds[Math.random() * kinds.length | 0], rand(-9.5, 9.5), rand(-6.5, 0), 1 + i * 0.35);
     var free = 2 + (Math.random() * 2 | 0);
-    for (var f = 0; f < free; f++) { var fan = {x: rand(-10.5, 10.5), z: rand(-6, 5.5), k: f, freed: 0, m: buildFan(f + stage)}; scene.add(fan.m); fans.push(fan); }
+    for (var f = 0; f < free; f++) { var fan = {x: rand(-9, 9), z: rand(-5.5, 5.5), k: f, freed: 0, m: buildFan(f + stage)}; scene.add(fan.m); fans.push(fan); }
     cheer(v.name + '  ' + stage + ' / ' + STAGES, v.name + '! Pop the demons and free the fans!');
   }
 }
 function spawn(kind, x, z, delay) {
   var d = {kind: kind, x: x, z: z, y: 0, vx: 0, vz: 0, r: 0.7, hp: kind === 'puffer' ? 3 : 2, born: t + (delay || 0), cool: rand(2.5, 5), hit: 0, seed: Math.random() * 9, m: buildDemon(kind)};
-  d.m.scale.setScalar(1.25);
+  d.m.scale.setScalar(1.05); d.kx = d.kz = 0;
   d.m.visible = false; scene.add(d.m); demons.push(d);
 }
 
@@ -119,18 +127,72 @@ function nearest(x, z, dir, cone) {
   });
   return best;
 }
-function sing(p) {
-  var rx = p.input.cx, ry = p.input.cy, dx, dz;
+// ---------- swords ----------
+function makeTrail(p) {
+  var n = 20, g = new T.BufferGeometry();
+  g.setAttribute('position', new T.BufferAttribute(new Float32Array(n * 6), 3)); g.setAttribute('color', new T.BufferAttribute(new Float32Array(n * 6), 3));
+  var idx = []; for (var i = 0; i < n - 1; i++) { var a = i * 2; idx.push(a, a + 1, a + 3, a, a + 3, a + 2); } g.setIndex(idx);
+  var m = new T.Mesh(g, new T.MeshBasicMaterial({vertexColors: true, transparent: true, side: T.DoubleSide, depthWrite: false, blending: T.AdditiveBlending}));
+  m.frustumCulled = false; scene.add(m); p.trail = {mesh: m, pts: [], n: n};
+}
+function bladeRange(p) { return RANGE + (p.gift.big || 0) * 0.55; }
+function attack(p) {
+  var rx = p.input.cx, ry = p.input.cy, dx = p.dir.x, dz = p.dir.y;
   if (!p.easy && Math.hypot(rx, ry) > 0.35) { dx = rx; dz = ry; }
   else {
-    // Easy Step finds a demon anywhere; Free Step only gives a little help toward where you face
-    var d = p.easy ? nearest(p.x, p.z) : nearest(p.x, p.z, p.dir, 0.9);
-    if (d) { dx = d.x - p.x; dz = d.z - p.z; if (p.easy) { p.face = Math.atan2(dx, dz); } } else { dx = p.dir.x; dz = p.dir.y; }
+    // Easy Step turns to the closest demon; Free Step only gets a nudge toward one already in front
+    var d = p.easy ? nearest(p.x, p.z) : nearest(p.x, p.z, p.dir, 0.7);
+    if (d && Math.hypot(d.x - p.x, d.z - p.z) < bladeRange(p) + d.r + 1.5) { dx = d.x - p.x; dz = d.z - p.z; }
   }
-  var a = Math.atan2(dx, dz), spread = p.gift.triple || 0, size = 1 + (p.gift.big || 0) * 0.35;
-  for (var i = -spread; i <= spread; i++) noteShot(p, p.x + Math.sin(a) * 0.7, p.z + Math.cos(a) * 0.7, Math.sin(a + i * 0.22), Math.cos(a + i * 0.22), size, 1 + (p.gift.big || 0) * 0.25);
-  p.cool = 0.3 * Math.pow(0.8, p.gift.quick || 0); p.sang = t; p.face = a;
-  sfx('sing');
+  p.combo = t - p.comboAt < 0.5 ? (p.combo + 1) % 3 : 0;
+  var speed = Math.pow(0.82, p.gift.quick || 0), dur = (p.combo === 2 ? 0.42 : 0.26) * speed;
+  p.face = Math.atan2(dx, dz); p.swing = {at: t, dur: dur, kind: p.combo, hit: [], waved: false};
+  p.cool = dur + (p.combo === 2 ? 0.2 : 0.06) * speed; p.comboAt = t + p.cool;
+  sfx(p.combo === 2 ? 'spin' : 'slash');
+}
+function strike(p, reach, dmg, half) {
+  var s = p.swing;
+  targets().forEach(function (d) {
+    var dx = d.x - p.x, dz = d.z - p.z, l = Math.hypot(dx, dz) || 1;
+    if (s.hit.indexOf(d) >= 0 || l > reach + d.r) return;
+    if (l > d.r + 0.9 && Math.acos(clamp((dx * Math.sin(p.face) + dz * Math.cos(p.face)) / l, -1, 1)) > half) return;
+    s.hit.push(d); burst(d.x - dx / l * 0.4, 1.3, d.z - dz / l * 0.4, SINGERS[p.who].blade, 5); sfx('hit');
+    if (d !== boss) { d.kx = dx / l * 9; d.kz = dz / l * 9; }
+    damage(d, dmg);
+  });
+  fans.forEach(function (f) { if (!f.freed && Math.hypot(f.x - p.x, f.z - p.z) < reach) freeFan(f); });
+  shots.forEach(function (q) { if (q.foe && Math.hypot(q.x - p.x, q.z - p.z) < reach) { q.life = 0; burst(q.x, 1, q.z, '#ffffff', 4); } });
+}
+function swingStep(p) {
+  var s = p.swing; if (!s) return;
+  var k = (t - s.at) / s.dur;
+  if (k > 0.25 && k < 0.85) strike(p, bladeRange(p), (s.kind === 2 ? 2 : 1) * (1 + (p.gift.power || 0) * 0.5), s.kind === 2 ? 3.2 : 1.9);
+  if (k > 0.4 && !s.waved && p.gift.wave) {
+    s.waved = true;
+    for (var i = 0; i < p.gift.wave; i++) { var a = p.face + (i - (p.gift.wave - 1) / 2) * 0.35; noteShot(p, p.x + Math.sin(a), p.z + Math.cos(a), Math.sin(a), Math.cos(a), 1.1, 0.8); }
+  }
+  if (k >= 1) p.swing = null;
+}
+function noteShot(p, x, z, dx, dz, size, dmg) {
+  var m = new T.Group(), arc = add(m, new T.TorusGeometry(0.55, 0.1, 4, 14, Math.PI), glow(SINGERS[p.who].blade), 0, 0, 0, 1);
+  arc.rotation.x = Math.PI / 2; m.rotation.y = Math.atan2(dx, dz); m.scale.setScalar(size); m.position.set(x, 1.3, z); scene.add(m);
+  shots.push({m: m, x: x, z: z, vx: dx * 15, vz: dz * 15, r: 0.5 * size, dmg: dmg, life: 0.7, foe: false, pierce: false, hit: []});
+}
+function foeShot(x, z, dx, dz, speed, color) {
+  var m = add(scene, new T.OctahedronGeometry(1), glow(color), x, 1.2, z, 0.38);
+  add(m, new T.OctahedronGeometry(1), glow('#ffffff'), 0, 0, 0, 0.55);
+  add(m, RING, glow(color, 0.5), 0, 0, 0, 1.3).rotation.x = Math.PI / 2;
+  shots.push({m: m, x: x, z: z, vx: dx * speed, vz: dz * speed, r: 0.3, life: 6, foe: true});
+}
+function targets() { var a = demons.filter(function (d) { return t >= d.born; }); if (boss) a.push(boss); return a; }
+function nearest(x, z, dir, cone) {
+  var best = null, score = 1e9;
+  targets().forEach(function (d) {
+    var dx = d.x - x, dz = d.z - z, l = Math.hypot(dx, dz) || 1;
+    if (dir && (dx * dir.x + dz * dir.y) / l < cone) return;
+    if (l < score) { score = l; best = d; }
+  });
+  return best;
 }
 function damage(d, n) {
   d.hp -= n; d.hit = t;
@@ -162,9 +224,9 @@ function unbubble(p, by) {
 function spin(p) {
   if (meter >= 1) { golden(); return; }
   if (t < p.spinReady) return;
-  p.spinAt = t; p.spinReady = t + 1.6; p.safe = Math.max(p.safe, 0.5); sfx('spin');
-  var R = 2.6 + (p.gift.spin || 0) * 0.8;
-  var ring = add(scene, RING, glow(SINGERS[p.who].trim), p.x, 0.6, p.z, 0.5); ring.rotation.x = -Math.PI / 2;
+  p.spinAt = t; p.spinReady = t + 1.6; p.safe = Math.max(p.safe, 0.6); p.swing = {at: t, dur: 0.5, kind: 2, hit: [], waved: false}; sfx('spin');
+  var R = bladeRange(p) + 0.5 + (p.gift.spin || 0) * 0.8;
+  var ring = add(scene, RING, glow(SINGERS[p.who].blade), p.x, 0.6, p.z, 0.5); ring.rotation.x = -Math.PI / 2;
   bits.push({m: ring, ring: R, life: 0.35, max: 0.35});
   targets().forEach(function (d) { if (Math.hypot(d.x - p.x, d.z - p.z) < R + d.r) { damage(d, 2 + (p.gift.spin || 0)); if (d !== boss) { var l = Math.hypot(d.x - p.x, d.z - p.z) || 1; d.x += (d.x - p.x) / l * 1.5; d.z += (d.z - p.z) / l * 1.5; } } });
   shots.forEach(function (s) { if (s.foe && Math.hypot(s.x - p.x, s.z - p.z) < R) s.life = 0; });
@@ -191,13 +253,14 @@ function movePlayer(p, dt) {
     }
   } else { var l = Math.hypot(x, y); if (l < 0.18) x = y = 0; else if (l > 1) { x /= l; y /= l; } }
   var speed = (p.easy ? 6 : 7.5) * (1 + (p.gift.fast || 0) * 0.14);
-  if (x || y) { var n = Math.hypot(x, y); p.dir = {x: x / n, y: y / n}; if (!(t - p.sang < 0.25)) p.face = Math.atan2(x, y); }
-  p.x = clamp(p.x + x * speed * dt, -HALF_W, HALF_W); p.z = clamp(p.z + y * speed * dt, -HALF_D, HALF_D);
+  if (p.swing) speed *= 0.4;
+  if (x || y) { var n = Math.hypot(x, y); p.dir = {x: x / n, y: y / n}; if (!p.swing) p.face = Math.atan2(x, y); }
+  p.x = clamp(p.x + x * speed * dt, -HALF_W, HALF_W); p.z = clamp(p.z + y * speed * dt, doorOpen && Math.abs(p.x) < 1.6 ? -HALF_D - 1.2 : -HALF_D, HALF_D);
   p.moving = !!(x || y);
 }
 function update(dt) {
   players.forEach(function (p, idx) {
-    p.safe -= dt; p.cool -= dt;
+    p.safe -= dt; p.cool -= dt; if (p.bubble > 0) p.swing = null;
     if (p.bubble > 0) {
       p.bubble -= dt;
       var friend = players[1 - idx];
@@ -212,9 +275,10 @@ function update(dt) {
     }
     movePlayer(p, dt);
     var aiming = !p.easy && Math.hypot(p.input.cx, p.input.cy) > 0.35;
-    // Easy Step sings by itself whenever a demon is close
+    // Easy Step swings by itself whenever a demon is in reach
     var near = p.easy && nearest(p.x, p.z);
-    if (p.cool <= 0 && (p.input.a || aiming || (near && Math.hypot(near.x - p.x, near.z - p.z) < 6 && t - p.sang > 0.8))) sing(p);
+    if (p.cool <= 0 && (p.input.a || aiming || (near && Math.hypot(near.x - p.x, near.z - p.z) < bladeRange(p) + near.r - 0.4))) attack(p);
+    swingStep(p);
     p.pets.forEach(function (pet, k) {
       pet.cool -= dt;
       var px = p.x + Math.sin(t * 2 + k * 3) * 1.5, pz = p.z + Math.cos(t * 2 + k * 3) * 1.5;
@@ -238,9 +302,11 @@ function update(dt) {
         sp *= best > 7 ? 0.8 : 0; d.cool -= dt;
         if (d.cool <= 0) { foeShot(d.x, d.z, dx, dz, easyOnly ? 3.5 : 5, '#ff7a45'); d.cool = rand(3.5, 5); }
       } else if (d.kind === 'ghost') { var w = Math.sin(t * 2 + d.seed) * 1.4, ox = dx; dx += -dz * w; dz += ox * w; d.y = 0.3 + Math.sin(t * 3 + d.seed) * 0.2; }
+      if (t - d.hit < 0.25) sp = 0;
       d.x = clamp(d.x + dx * sp * dt, -HALF_W, HALF_W); d.z = clamp(d.z + dz * sp * dt, -HALF_D, HALF_D);
-      d.m.rotation.y = Math.atan2(p.x - d.x, p.z - d.z) * 0.6;
+      d.m.rotation.y = Math.atan2(p.x - d.x, p.z - d.z);
     }
+    d.x = clamp(d.x + d.kx * dt, -HALF_W, HALF_W); d.z = clamp(d.z + d.kz * dt, -HALF_D, HALF_D); d.kx *= Math.max(0, 1 - dt * 8); d.kz *= Math.max(0, 1 - dt * 8);
     demons.forEach(function (e) { if (e !== d && t >= e.born) { var ex = d.x - e.x, ez = d.z - e.z, l = Math.hypot(ex, ez); if (l < 1.2 && l > 0.01) { d.x += ex / l * dt * 2; d.z += ez / l * dt * 2; } } });
     if (t > d.safeUntil && d.y < 1) players.forEach(function (q) { if (Math.hypot(q.x - d.x, q.z - d.z) < d.r + 0.4) hurt(q); });
   });
@@ -270,16 +336,17 @@ function update(dt) {
   fans.forEach(function (f) { if (!f.freed) players.forEach(function (p) { if (!f.freed && p.bubble <= 0 && Math.hypot(p.x - f.x, p.z - f.z) < 1.4) freeFan(f); }); });
   shots = shots.filter(function (s) { if (s.life > 0) return true; scene.remove(s.m); return false; });
   if (wave && demons.length <= 1) {
-    for (var i = 0; i < wave.n; i++) spawn(wave.kinds[Math.random() * wave.kinds.length | 0], rand(-11, 11), rand(-6, -2), 0.6 + i * 0.3);
+    for (var i = 0; i < wave.n; i++) spawn(wave.kinds[Math.random() * wave.kinds.length | 0], rand(-9.5, 9.5), rand(-6.5, -2), 0.6 + i * 0.3);
     wave = null; cheer('Here come more!');
   }
-  // the stage is done when every demon is gone and every fan is free
-  if (!boss && !demons.length) {
-    if (!screenDone) { screenDone = t; fans.forEach(function (f) { if (!f.freed) freeFan(f); }); cheer(stage === STAGES ? 'YOU SAVED THE SHOW!' : 'Stage clear!'); sfx('gift'); }
-    else if (t - screenDone > TALK) { screenDone = 0; if (stage === STAGES) win(); else offerGifts(); }
-  } else screenDone = 0;
+  // the room stays locked until every demon is gone; then a present, the gate sinks, and whoever gets there first takes both
+  if (!boss && !demons.length && !wave) {
+    if (!cleared) { cleared = t; fans.forEach(function (f) { if (!f.freed) freeFan(f); }); cheer(stage === STAGES ? 'YOU SAVED THE SHOW!' : 'Room clear!'); sfx('gift'); }
+    else if (!doorOpen && t - cleared > TALK) { if (stage === STAGES) win(); else offerGifts(); }
+  }
+  if (doorOpen && players.some(function (p) { return p.bubble <= 0 && p.z < -HALF_D - 0.5; })) { stage++; fadeAt = t; startStage(); }
 }
-var screenDone = 0, wave = null;
+var cleared = 0, doorOpen = 0, wave = null, trails = [], fadeAt = -9;
 function freeFan(f) {
   f.freed = t; f.m.userData.bubble.visible = false; burst(f.x, 1, f.z, '#bdf3ff', 14); sfx('free');
   meter = Math.min(1, meter + 0.1);
@@ -287,14 +354,14 @@ function freeFan(f) {
 }
 function offerGifts() {
   var pool = GIFTS.filter(function (g) { return players.some(function (p) { return (p.gift[g.id] || 0) < g.max; }); });
-  gifts = shuffle(pool).slice(0, 3); giftPick = 1; giftOwner = (stage - 1) % players.length; screen = 'gift'; screenAt = t;
+  gifts = shuffle(pool).slice(0, 3); giftPick = 1; giftOwner = (stage - 1) % players.length; players.forEach(function (p) { p.moving = false; p.swing = null; }); screen = 'gift'; screenAt = t;
   say((players.length > 1 ? SINGERS[players[giftOwner].who].name + ', p' : 'P') + 'ick a present for the band! ' + gifts[1].name);
 }
 function takeGift() {
   var g = gifts[giftPick];
   // a present goes to the whole band, so nobody feels left out
   players.forEach(function (p) { if ((p.gift[g.id] || 0) < g.max) { p.gift[g.id] = (p.gift[g.id] || 0) + 1; if (g.id === 'heart') p.hp++; } });
-  sfx('gift'); say(g.say); stage++; startStage(); say(g.say);
+  screen = 'play'; doorOpen = t; sfx('gift'); cheer('Door open!', g.say + ' Run to the door!');
 }
 function win() {
   saved.tours++; keep(); screen = 'win'; screenAt = t; sfx('chorus');
@@ -363,7 +430,7 @@ function leave(id) {
   var p = playerOf(id); if (!p) return;
   if (players.length > 1) {
     players.splice(players.indexOf(p), 1); giftOwner = 0;
-    if (p.model) { scene.remove(p.model); scene.remove(p.mark); scene.remove(p.shieldMesh); scene.remove(p.bubbleMesh); p.pets.forEach(function (pet) { scene.remove(pet.m); }); }
+    if (p.model) { scene.remove(p.model); scene.remove(p.mark); scene.remove(p.shieldMesh); scene.remove(p.bubbleMesh); scene.remove(p.trail.mesh); p.pets.forEach(function (pet) { scene.remove(pet.m); }); }
   } else { p.input = padInput(); if (screen === 'play') paused = true; }
 }
 function back() { if (paused) { paused = false; return 'stay'; } if (screen === 'play' || screen === 'gift') { paused = true; pausePick = 0; return 'stay'; } return 'stay'; }
@@ -412,38 +479,93 @@ hud.addEventListener('pointermove', function (e) {
 });
 
 // ---------- drawing ----------
+// puts a singer's joints where they belong for running, standing or part-way through a swing
+function pose(p, run, k) {
+  var u = p.model.userData, s = p.swing, step = Math.sin(t * 12 + p.who), sw = u.sword.g, L = u.arms[0], Ra = u.arms[1];
+  u.body.position.y = run ? Math.abs(Math.cos(t * 12 + p.who)) * 0.1 : Math.sin(t * 3 + p.who) * 0.025;
+  u.body.rotation.y = 0; u.torso.rotation.set(run ? 0.2 : 0, run ? step * 0.12 : 0, 0); u.head.rotation.set(run ? -0.12 : 0, 0, run ? 0 : Math.sin(t * 1.4 + p.who) * 0.05);
+  u.legs.forEach(function (l, i) {
+    var w = i ? -step : step;
+    l.thigh.rotation.set(run ? w * 0.9 - 0.15 : i ? 0.06 : -0.08, 0, run ? 0 : (i ? 0.07 : -0.07)); l.shin.rotation.x = run ? 0.25 + Math.max(0, -Math.cos(t * 12 + p.who) * (i ? -1 : 1)) * 1.2 : 0.06;
+  });
+  L.up.rotation.set(run ? -step * 0.8 : 0.05, 0, -0.16); L.low.rotation.set(run ? -1.1 : -0.25, 0, 0);
+  // at rest the sword is held low and swept back
+  Ra.up.rotation.set(run ? 0.35 + step * 0.25 : 0.12, 0, 0.3); Ra.low.rotation.set(-0.35, 0, 0); sw.rotation.set(1.5, 0, 0.15);
+  if (s) {
+    var e = clamp((k - 0.12) / 0.76, 0, 1); e = e * e * (3 - 2 * e);
+    var side = s.kind === 1 ? -1 : 1, a = side * (-2.1 + e * 4.1);
+    if (s.kind === 2) { u.body.rotation.y = e * TAU; a = 0.2; u.body.position.y = Math.sin(e * Math.PI) * 0.55; }
+    Ra.up.rotation.set(-1.5 + (s.kind === 2 ? 0 : (e - 0.5) * side * 0.5), a, 0); Ra.low.rotation.set(0, 0, 0); sw.rotation.set(0, 0, 0);
+    u.torso.rotation.set(0.15, s.kind === 2 ? 0 : a * 0.35, 0); u.head.rotation.y = s.kind === 2 ? 0 : -a * 0.25;
+    L.up.rotation.set(-0.4, 0, -0.9); L.low.rotation.set(-0.9, 0, 0);
+    u.legs[0].thigh.rotation.x = -0.6; u.legs[0].shin.rotation.x = 0.8; u.legs[1].thigh.rotation.x = 0.4;
+  }
+  u.tails.forEach(function (g, i) { g.rotation.x = (run || s ? 0.45 : 0.04) + Math.sin(t * (run ? 12 : 2.5) + i) * 0.08; g.rotation.z = Math.sin(t * 3 + i * 2) * 0.07; });
+}
+var va = new T.Vector3(), vb = new T.Vector3();
+// the ribbon of light behind the blade: sampled several times a frame so a fast cut still draws a smooth arc
+function trail(p, dt, run) {
+  var tr = p.trail, u = p.model.userData, s = p.swing;
+  tr.pts.forEach(function (q) { q.life -= dt; });
+  if (s) {
+    var k = (t - s.at) / s.dur, from = Math.max(0, k - dt / s.dur), now = t;
+    for (var i = 1; i <= 5; i++) {
+      var q = from + (k - from) * i / 5; if (q < 0.14 || q > 0.92) continue;
+      pose(p, run, q); p.model.updateMatrixWorld(true);
+      u.sword.base.getWorldPosition(va); u.sword.tip.getWorldPosition(vb);
+      tr.pts.push({a: va.clone(), b: vb.clone(), life: 0.17 - (5 - i) * dt / 5});
+    }
+    pose(p, run, k);
+  }
+  tr.pts = tr.pts.filter(function (q) { return q.life > 0; }).slice(-tr.n);
+  var pos = tr.mesh.geometry.attributes.position, col = tr.mesh.geometry.attributes.color;
+  var c = new T.Color(p.gift.power ? ['#ff4fa3', '#ffd23f', '#4cc9f0', '#7bdc4a'][(t * 10 | 0) % 4] : SINGERS[p.who].blade);
+  for (var j = 0; j < tr.n; j++) {
+    var e = tr.pts[Math.min(j, tr.pts.length - 1)], f = e ? Math.max(0, e.life / 0.17) : 0;
+    if (e) { pos.setXYZ(j * 2, e.a.x, e.a.y, e.a.z); pos.setXYZ(j * 2 + 1, e.b.x, e.b.y, e.b.z); }
+    col.setXYZ(j * 2, c.r * f * 0.15, c.g * f * 0.15, c.b * f * 0.15); col.setXYZ(j * 2 + 1, c.r * f * 0.95, c.g * f * 0.95, c.b * f * 0.95);
+  }
+  pos.needsUpdate = col.needsUpdate = true; tr.mesh.visible = tr.pts.length > 1;
+}
 function animate(dt) {
   players.forEach(function (p) {
-    var m = p.model, u = m.userData, b = p.bubble > 0, run = p.moving && !b;
-    var lift = b ? 0.9 + Math.sin(t * 3) * 0.2 : 0;
+    var m = p.model, b = p.bubble > 0, run = p.moving && !b && !p.swing;
+    var lift = b ? 0.7 + Math.sin(t * 3) * 0.2 : 0;
     m.position.set(p.x, lift, p.z);
-    var face = p.face === undefined ? 0 : p.face;
-    if (t - p.spinAt < 0.35) m.rotation.y = (t - p.spinAt) / 0.35 * 6.283;
-    else { var d = Math.atan2(Math.sin(face - m.rotation.y), Math.cos(face - m.rotation.y)); m.rotation.y += d * Math.min(1, dt * 14); }
-    u.legs[0].rotation.x = run ? Math.sin(t * 13) * 0.8 : 0; u.legs[1].rotation.x = run ? -Math.sin(t * 13) * 0.8 : 0;
-    u.body.position.y = run ? Math.abs(Math.sin(t * 13)) * 0.12 : Math.abs(Math.sin(t * 4)) * 0.06;
-    u.arms[1].rotation.x = t - p.sang < 0.2 ? -1.6 : run ? Math.sin(t * 13) * 0.5 : 0;
-    u.arms[0].rotation.x = run ? -Math.sin(t * 13) * 0.5 : 0;
-    m.visible = b || p.safe <= 0 || (t * 14 | 0) % 2 === 0;
+    var d = Math.atan2(Math.sin(p.face - p.yaw), Math.cos(p.face - p.yaw)); p.yaw += d * Math.min(1, dt * (p.swing ? 40 : 14)); m.rotation.y = p.yaw;
+    pose(p, run, p.swing ? (t - p.swing.at) / p.swing.dur : 0);
+    trail(p, dt, run);
+    m.visible = b || p.safe <= 0 || !!p.swing || (t * 14 | 0) % 2 === 0;
     p.mark.position.set(p.x, 0.06, p.z);
-    p.shieldMesh.visible = p.shield && !b; p.shieldMesh.position.set(p.x, 1.2, p.z);
-    p.bubbleMesh.visible = b; p.bubbleMesh.position.set(p.x, 1.4 + lift, p.z);
+    p.shieldMesh.visible = p.shield && !b; p.shieldMesh.position.set(p.x, 1.7, p.z); p.shieldMesh.rotation.y = t;
+    p.bubbleMesh.visible = b; p.bubbleMesh.position.set(p.x, 1.8 + lift, p.z); p.bubbleMesh.rotation.y = t * 0.7;
   });
   demons.forEach(function (d) {
     d.m.position.set(d.x, d.y, d.z);
-    var s = 1 + (t - d.hit < 0.12 ? 0.25 : Math.sin(t * 6 + d.seed) * 0.05);
-    d.m.userData.body.scale.set(s, 2 - s, s);
+    var u = d.m.userData, hurtNow = t - d.hit < 0.15, w = Math.sin(t * 9 + d.seed);
+    u.body.scale.set(hurtNow ? 1.2 : 1, hurtNow ? 0.82 : 1, hurtNow ? 1.2 : 1);
+    if (u.legs) { u.legs[0].rotation.x = w * 0.7; u.legs[1].rotation.x = -w * 0.7; u.arms[0].rotation.x = -0.7 - w * 0.5; u.arms[1].rotation.x = -0.7 + w * 0.5; u.head.rotation.z = w * 0.08; }
+    else if (d.kind === 'hopper') u.body.scale.y *= d.y > 0 ? 1.15 : 1 + w * 0.05;
+    else u.body.position.y = Math.sin(t * 3 + d.seed) * 0.15;
   });
-  if (boss) { boss.m.position.set(boss.x, Math.abs(Math.sin(t * 3)) * 0.25, boss.z); var bs = t - boss.hit < 0.1 ? 1.06 : 1; boss.m.userData.body.scale.set(bs, bs, bs); boss.m.userData.body.rotation.z = Math.sin(t * 3) * 0.05; }
-  fans.forEach(function (f) { f.m.position.set(f.x, f.freed ? Math.abs(Math.sin((t - f.freed) * 7)) * 0.6 : 0.25 + Math.sin(t * 2 + f.k) * 0.2, f.z); });
-  venue.userData.lights.forEach(function (l, i) { l.rotation.z = Math.sin(t * 0.9 + i * 2) * 0.35; });
+  if (boss) {
+    var u = boss.m.userData, w = Math.sin(t * 3), hit = t - boss.hit < 0.1 ? 1.05 : 1;
+    boss.m.position.set(boss.x, Math.abs(w) * 0.2, boss.z); u.body.scale.setScalar(hit); u.body.rotation.z = w * 0.04;
+    u.arms[0].rotation.x = -0.5 - Math.sin(t * 6) * 0.7; u.arms[1].rotation.x = -0.5 + Math.sin(t * 6) * 0.7; u.legs[0].rotation.x = w * 0.25; u.legs[1].rotation.x = -w * 0.25;
+  }
+  fans.forEach(function (f) { f.m.position.set(f.x, f.freed ? Math.abs(Math.sin((t - f.freed) * 7)) * 0.6 : 0.3 + Math.sin(t * 2 + f.k) * 0.2, f.z); });
+  var r = venue.userData;
+  venue.children.forEach(function (m) { if (m.userData.spin) m.rotation.y = t; if (m.userData.beam) m.rotation.z = Math.sin(t * 0.8 + m.userData.beam * 2) * 0.35; });
+  var open = doorOpen ? Math.min(1, (t - doorOpen) / 0.7) : 0;
+  r.gate.position.y = -open * 4.1; r.lock.visible = !open; r.lock.rotation.y = t * 2;
+  r.arrow.visible = r.mark.visible = open > 0.5; r.arrow.position.y = 3.2 + Math.sin(t * 5) * 0.3;
   bits.forEach(function (b) {
     b.life -= dt;
     if (b.ring) b.m.scale.setScalar(0.5 + (1 - b.life / b.max) * b.ring);
     else { b.vy -= 20 * dt; b.m.position.x += b.vx * dt; b.m.position.y = Math.max(0.1, b.m.position.y + b.vy * dt); b.m.position.z += b.vz * dt; b.m.rotation.x += dt * 9; b.m.rotation.y += dt * 7; }
   });
   bits = bits.filter(function (b) { if (b.life > 0) return true; scene.remove(b.m); return false; });
-  shots.forEach(function (s) { s.m.position.x = s.x; s.m.position.z = s.z; if (!s.foe) s.m.rotation.z = Math.sin(t * 20) * 0.3; });
+  shots.forEach(function (s) { s.m.position.x = s.x; s.m.position.z = s.z; if (s.foe) s.m.rotation.y += dt * 6; });
 }
 function text(s, x, y, size, color, align) {
   c.font = '900 ' + size + 'px system-ui, "Trebuchet MS", sans-serif'; c.textAlign = align || 'center'; c.textBaseline = 'middle';
@@ -455,7 +577,7 @@ function box(x, y, w, h, fill, line) {
   c.fillStyle = fill; c.fill(); if (line) { c.lineWidth = 7; c.strokeStyle = line; c.stroke(); }
 }
 function title() {
-  text('KIDS POP', W / 2, 95, 84, '#ffd23f'); text('DEMON SLAYERS', W / 2, 190, 100, '#ff4fa3');
+  text('KIDS POP', W / 2, 62, 58, '#ffd23f'); text('DEMON SLAYERS', W / 2, 128, 76, '#ff4fa3');
 }
 function draw() {
   c.clearRect(0, 0, W, H);
@@ -471,7 +593,7 @@ function draw() {
       text('◀ ' + SINGERS[p.who].name + ' ▶', x + 240, 160, 48, '#fff');
       box(x + 40, 500, 400, 74, p.easy ? '#18c7b8' : '#9b5de5');
       text(p.easy ? '✚  EASY STEP' : '✦  FREE STEP', x + 240, 538, 38);
-      text(p.easy ? 'Left, right, up, down. Sings for you.' : 'Move anywhere. Right stick aims.', x + 240, 598, 24);
+      text(p.easy ? 'Left, right, up, down. Swings for you.' : 'Move anywhere. Right stick slashes.', x + 240, 598, 24);
       text(p.ready ? '✔ READY!' : '▲▼ step' + (openOutfits() > 1 ? '   Y jacket' : '') + '   A ready', x + 240, 630, 26, p.ready ? '#7bdc4a' : '#ffd23f');
     }
     if (players.length < 2) text('One player can start alone', W / 2, 690, 24);
@@ -506,26 +628,41 @@ function draw() {
       if (t - screenAt > 2) text('A: next tour     B: home', W / 2, 660, 36);
     }
   }
+  if (t - fadeAt < 0.5 && screen === 'play') { c.fillStyle = 'rgba(8,3,20,' + (1 - (t - fadeAt) / 0.5) + ')'; c.fillRect(0, 0, W, H); }
   if (paused) {
     c.fillStyle = 'rgba(26,11,59,0.75)'; c.fillRect(0, 0, W, H);
     text('Paused', W / 2, 220, 72, '#ffd23f');
     ['Keep playing', 'Quit game'].forEach(function (s, i) { box(440, 310 + i * 110, 400, 84, i === pausePick ? '#9b5de5' : '#3b2270', i === pausePick ? '#ffd23f' : null); text(s, W / 2, 353 + i * 110, 36); });
   }
 }
-// the title and pick screens show the band on stage
-var show, showBand = [], showKey = '';
+// the title and pick screens show the band up close
+function lights(sc, amb) {
+  // newer builds of the engine measure light differently, so the numbers depend on which one is here
+  var k = LIN ? 1.6 : 0.55;
+  sc.add(new T.HemisphereLight(amb, '#4a3a78', k));
+  var sun = new T.DirectionalLight('#ffffff', k * 0.9); sun.position.set(6, 11, 9); sc.add(sun);
+  var rim = new T.DirectionalLight('#ff6ac0', k * 0.45); rim.position.set(-9, 5, -6); sc.add(rim);
+}
+var show, showCam, showBand = [], showKey = '';
 function showScene() {
-  var key = screen === 'title' ? 'title' : players.map(function (p) { return p.who + ':' + p.outfit + ':' + p.ready; }).join();
+  var key = screen === 'title' ? 'title' : players.map(function (p) { return p.who + ':' + p.outfit; }).join();
   if (!show) {
-    show = new T.Scene(); show.background = new T.Color('#231150'); show.add(new T.HemisphereLight('#ffffff', '#6a5a9a', 0.95));
-    show.add(buildVenue(VENUES[0]));
+    show = new T.Scene(); show.background = new T.Color('#160a2c'); lights(show, '#fff0ff'); show.add(buildRoom(VENUES[5]));
+    showCam = new T.PerspectiveCamera(30, W / H, 0.5, 100);
   }
   if (key !== showKey) {
     showKey = key; showBand.forEach(function (b) { show.remove(b.m); });
-    var list = screen === 'title' ? [[0, 0, 0, 3.2], [1, 0, -5.5, 2.8], [2, 0, 5.5, 2.8]] : players.map(function (p, i) { return [p.who, p.outfit, i ? 4.9 : -4.9, 2.5]; });
-    showBand = list.map(function (l) { var m = buildSinger(l[0], l[1]); m.position.set(l[2], 0, screen === 'title' ? 3 : 1.8); m.scale.setScalar(l[3]); show.add(m); return {m: m}; });
+    var list = screen === 'title' ? [[0, 0, 0, 1.4], [1, 0, -2.3, 0.4], [2, 0, 2.3, 0.4]] : players.map(function (p, i) { return [p.who, p.outfit, i ? 2.6 : -2.6, 1.4]; });
+    showBand = list.map(function (l) { var m = buildSinger(l[0], l[1]); m.position.set(l[2], 0, l[3]); show.add(m); return {m: m, who: l[0], x: l[2]}; });
   }
-  showBand.forEach(function (b, i) { var u = b.m.userData; u.body.position.y = Math.abs(Math.sin(t * 6 + i)) * 0.1; u.arms[0].rotation.z = -Math.max(0, Math.sin(t * 3 + i)) * 1.2; b.m.rotation.y = Math.sin(t * 1.5 + i) * 0.3; });
+  if (screen === 'title') { showCam.position.set(Math.sin(t * 0.3) * 0.8, 2.6, 11.5); showCam.lookAt(0, 2.25, 0); }
+  else { showCam.position.set(0, 2.8, 12.2); showCam.lookAt(0, 1.85, 0); }
+  showBand.forEach(function (b, i) {
+    var p = {model: b.m, who: b.who, swing: null};
+    pose(p, false, 0);
+    var u = b.m.userData; u.arms[0].up.rotation.z = -0.35 - (i === 0 ? 0 : 0.1); u.torso.rotation.y = Math.sin(t * 1.5 + i) * 0.1;
+    b.m.rotation.y = (screen === 'title' ? -b.x * 0.12 : Math.sin(t * 0.8 + i) * 0.5);
+  });
   return show;
 }
 var last = 0;
@@ -540,7 +677,8 @@ function frame(now) {
   }
   var menu = screen === 'title' || screen === 'pick' || screen === 'go';
   if (!menu && !paused) animate(dt);
-  renderer.render(menu ? showScene() : scene, camera);
+  if (menu) renderer.render(showScene(), showCam);
+  else { aim(dt); renderer.render(scene, camera); }
   draw();
   requestAnimationFrame(frame);
 }

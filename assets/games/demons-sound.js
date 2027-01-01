@@ -26,6 +26,8 @@ function sfx(name) {
   if (!audio()) return;
   var n = ac.currentTime;
   if (name === 'sing') tone([12, 16, 19, 24][Math.random() * 4 | 0], n, 0.12, 'sine', 0.08);
+  else if (name === 'slash') { hiss(n, 0.14, 0.13, 2200); tone([19, 21, 23][Math.random() * 3 | 0], n, 0.1, 'triangle', 0.05, 0.5); }
+  else if (name === 'hit') { tone(-5, n, 0.1, 'square', 0.08, 0.4); hiss(n, 0.06, 0.14, 900); }
   else if (name === 'pop') { tone(7, n, 0.15, 'square', 0.07, 2.5); hiss(n, 0.1, 0.12, 3000); }
   else if (name === 'ouch') tone(2, n, 0.25, 'triangle', 0.16, 0.5);
   else if (name === 'spin') tone(0, n, 0.3, 'sawtooth', 0.07, 4);
