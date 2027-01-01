@@ -6,8 +6,8 @@ var TYPES = {
   song: {name: 'Name That Song', line: 'Buzz when you know the title.', music: true},
   who: {name: 'Who Is This?', line: 'Buzz when you know the artist.', music: true},
   year: {name: 'What Year?', line: 'Everybody picks. Closest wins.', music: true, all: true},
-  trivia: {name: 'Straight Trivia', line: 'Buzz if you know it.'},
-  headlines: {name: 'Headlines', line: 'It was on the news.'},
+  trivia: {name: 'Straight Trivia', line: 'Everybody answers.', all: true},
+  headlines: {name: 'Headlines', line: 'It was on the news. Everybody answers.', all: true},
   bad: {name: 'Bad Description', line: 'Explained terribly. Name the movie.'},
   emoji: {name: 'Emoji Charades', line: 'Name the movie from the pictures.'},
   first: {name: 'Which Came First?', line: 'Pick the older one.', all: true},
@@ -25,6 +25,8 @@ var ROASTS = [
   'Loud, proud, and completely fucking wrong.', 'Somewhere, your high school is taking back your diploma.', 'You suck, and I mean that with love. Mostly.',
   'Swing and a miss, jackass.', 'That guess smelled like a Bath and Body Works exploded on a bad idea.', 'Not it, chief. Not even a little bit.',
   'Were you raised by wolves with no MTV?', 'Wow. Just wow. Shit tier.'];
+// the ones that make sense when nobody had to buzz
+var QUIET_ROASTS = ROASTS.filter(function (r) { return !/buzz/i.test(r); });
 var CHEERS = ['Look who finally did something useful.', 'Correct, you smug bastard.', 'Nailed it.', 'Okay, show off.', 'Hell yes.', 'Right. Nerd.', 'Damn, that was fast.', 'Correct. Do not let it go to your head.'];
 var STEALS = ['Stolen! Right out from under your sorry ass.', 'Yoink.', 'Thanks for the free points, sucker.', 'That is some cold blooded shit.'];
 var NOBODY = ['Nobody? Not one of you? Jesus. What a waste of electricity.', 'Crickets. Useless, all of you.', 'Wow. A whole room of dumbasses.', 'Not a single one of you? Embarrassing.'];
@@ -222,7 +224,8 @@ function ask(tries) {
   var R = rounds[ri];
   Q = make(R.type, R.items[qi]); Q.all = !!TYPES[R.type].all;
   players.forEach(function (p) { p.out = false; p.pick = null; p.delta = 0; p.roast = ''; p.pickAt = 0; });
-  S = {scr: 'ask', open: false, buzzer: null, time: 25, left: 25, flags: {}};
+  var secs = Q.all ? 30 : 25;
+  S = {scr: 'ask', open: false, buzzer: null, time: secs, left: secs, flags: {}};
   if (!Q.song) { open(); say(Q.type === 'emoji' ? 'Name this movie.' : Q.type === 'first' ? 'Which came first? ' + Q.choices.join(', or ') : Q.type === 'price' ? 'What did it cost? ' + Q.text.replace(/\(.*?\)/g, '') : Q.text); return; }
   sync();
   var mine = Q;
@@ -288,12 +291,12 @@ function reveal(spoken) {
       if (p.pick === Q.right) p.delta = 10;
       else if (Q.nums) p.delta = best > 0 && Math.abs(Q.nums[p.pick] - Q.value) === best ? 5 : -5;
       else p.delta = -5;
-      p.score += p.delta; p.roast = p.delta > 0 ? line(CHEERS) : line(ROASTS);
+      p.score += p.delta; p.roast = p.delta > 0 ? line(CHEERS) : line(QUIET_ROASTS);
     });
   }
-  if (Q.final) players.forEach(function (p) { if (p.pick === null && !p.bet) return; p.delta = p.pick === Q.right ? p.bet : -p.bet; p.score += p.delta; p.roast = p.pick === Q.right ? line(CHEERS) : line(ROASTS); });
+  if (Q.final) players.forEach(function (p) { if (p.pick === null && !p.bet) return; p.delta = p.pick === Q.right ? p.bet : -p.bet; p.score += p.delta; p.roast = p.pick === Q.right ? line(CHEERS) : line(QUIET_ROASTS); });
   var right = players.filter(function (p) { return p.delta > 0; }), wrong = players.filter(function (p) { return p.delta < 0; });
-  if (!spoken) spoken = right.length ? (Q.all || Q.final ? right.map(function (p) { return p.name; }).join(' and ') + '. ' + line(CHEERS) : '') : wrong.length ? line(ROASTS) : line(NOBODY);
+  if (!spoken) spoken = right.length ? (Q.all || Q.final ? right.map(function (p) { return p.name; }).join(' and ') + '. ' + line(CHEERS) : '') : wrong.length ? line(Q.all || Q.final ? QUIET_ROASTS : ROASTS) : line(NOBODY);
   clearTimers();
   S = {scr: 'reveal', flags: was.flags || {}, shout: spoken, left: Q.song ? 14 : 8};
   if (Q.song && clip) { resumeClip(); $('vid').className = 'show'; }
