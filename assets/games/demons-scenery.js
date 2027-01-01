@@ -124,7 +124,7 @@ var FLOORS = {
     word(g, 'KIDS POP', 480, 352, 84, '#ffffffcc');
   }
 };
-function floorArt(v) { return textured('floor2-' + v.name, FW, FH, FLOORS[v.name], {lit: true, color: '#8e8e8e'}); }
+function floorArt(v) { return textured('floor2-' + v.name, FW, FH, FLOORS[v.name], {lit: true, color: '#585858'}); }
 
 // ---------- far away: one long painting, sky at the top fading into the room's own sky ----------
 function skyPaint(g, w, h, top, low, stars) {

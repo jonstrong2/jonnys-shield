@@ -46,7 +46,7 @@ var GIFTS = [
   {id: 'power', name: 'Rainbow Blade', say: 'A rainbow sword!', icon: '🌈', max: 2}];
 
 // ---------- players ----------
-function padInput() { return {x: 0, y: 0, cx: 0, cy: 0, a: 0, b: 0, l: 0, r: 0, start: 0, hop: 0}; }
+function padInput() { return {x: 0, y: 0, cx: 0, cy: 0, a: 0, b: 0, swing: 0, l: 0, r: 0, start: 0, hop: 0}; }
 var inputs = {};
 function playerOf(id) { for (var i = 0; i < players.length; i++) if (players[i].id === id) return players[i]; return null; }
 function join(id) {
@@ -92,9 +92,9 @@ function startStage() {
   players.forEach(function (p, i) {
     p.x = players.length > 1 ? (i ? 2 : -2) : 0; p.z = 4.5; p.face = Math.PI; p.dir = {x: 0, y: -1}; p.swing = null; p.combo = 0; p.yaw = Math.PI; p.vx = p.vz = 0; p.cool = 0; p.safe = 2; p.bubble = 0; p.spinAt = -9; p.spinReady = 0;
     p.hp = Math.max(p.hp, maxHearts(p) - 1); p.shield = !!p.gift.shield;
-    p.lift = 0;
+    p.lift = 0; p.air = false; p.vy = 0;
     p.model = buildSinger(p.who, p.outfit); p.model.scale.setScalar(1.12); p.model.rotation.y = p.yaw; scene.add(p.model); makeTrail(p);
-    p.mark = add(scene, RING, glow(SINGERS[p.who].main), 0, 0.05, 0, 0.8); p.mark.rotation.x = -Math.PI / 2;
+    p.mark = footing(SINGERS[p.who].main, 1.05); scene.add(p.mark);
     p.shieldMesh = add(scene, new T.IcosahedronGeometry(1, 1), glow('#bdf3ff', 0.18), 0, 1.7, 0, 1.6);
     p.bubbleMesh = add(scene, new T.IcosahedronGeometry(1, 1), glow('#bdf3ff', 0.35), 0, 2, 0, 2);
     p.pets = [];
@@ -108,7 +108,7 @@ function startStage() {
   if (isBoss) {
     var kind = (tour - 1) % 3, hp = 70 * (players.length > 1 ? 1.6 : 1) * (1 + Math.min(tour - 1, 4) * 0.2);
     boss = {kind: kind, x: 0, z: -3.5, hp: hp, max: hp, r: 1.9, cool: 3, turn: 0, hit: 0, m: buildBoss(kind)};
-    scene.add(boss.m); cheer(BOSSES[kind].name + '!', 'Uh oh! It is ' + BOSSES[kind].name + '! Sing together!');
+    boss.m.add(footing('#ff3048', 2.1)); scene.add(boss.m); cheer(BOSSES[kind].name + '!', 'Uh oh! It is ' + BOSSES[kind].name + '! Sing together!');
   } else {
     var n = 4 + stage + Math.min(tour - 1, 3) + (players.length > 1 ? 3 : 0), kinds = ['imp', 'hopper', 'puffer', 'ghost'].slice(0, Math.min(4, 1 + stage));
     wave = {left: 2, n: Math.ceil(n * 0.75), kinds: kinds};
@@ -118,10 +118,15 @@ function startStage() {
     cheer(v.name + '  ' + stage + ' / ' + STAGES, v.name + '! Pop the demons and free the fans!');
   }
 }
+var DISC = new T.CircleGeometry(1, 20);
+function footing(color, r) {
+  var g = new T.Group(), dark = add(g, DISC, glow('#05020c', 0.6), 0, 0.06, 0, r), ring = add(g, RING, glow(color), 0, 0.09, 0, r);
+  dark.rotation.x = ring.rotation.x = -Math.PI / 2; return g;
+}
 function spawn(kind, x, z, delay) {
   var d = {kind: kind, x: x, z: z, y: 0, vx: 0, vz: 0, r: 0.7, hp: kind === 'puffer' ? 3 : 2, born: t + (delay || 0), cool: rand(2.5, 5), hit: 0, seed: Math.random() * 9, m: buildDemon(kind)};
   d.m.scale.setScalar(1.05); d.kx = d.kz = 0;
-  d.m.visible = false; scene.add(d.m); demons.push(d);
+  d.m.add(footing('#ff3048', 0.95)); d.m.visible = false; scene.add(d.m); demons.push(d);
 }
 
 // ---------- fighting ----------
@@ -276,6 +281,40 @@ function toPad(p) {
   pads.forEach(function (q) { var x = clamp(p.x, q.x - q.w / 2 + 0.5, q.x + q.w / 2 - 0.5), z = clamp(p.z, q.z - q.d / 2 + 0.5, q.z + q.d / 2 - 0.5), l = Math.hypot(x - p.x, z - p.z); if (l < far) { far = l; best = {x: x, z: z}; } });
   if (best) { p.x = best.x; p.z = best.z; }
 }
+var JUMP = 11, GRAVITY = 28, AIR = 2 * JUMP / GRAVITY;
+function jump(p) {
+  if (p.air) return;
+  p.air = true; p.vy = JUMP; p.aim = null; sfx('jump');
+  var x = p.input.x, y = p.input.y;
+  if (p.easy) { if (p.stick) { x = p.stick.x; y = p.stick.y; } }
+  var l = Math.hypot(x, y);
+  if (lava.state !== 'hot' || l < 0.35) return;
+  // very forgiving: if there is a platform roughly that way, land on it
+  var speed = (p.easy ? 6 : 7.5) * (1 + (p.gift.fast || 0) * 0.14), px = p.x + x / l * speed * AIR, pz = p.z + y / l * speed * AIR, here = padAt(p.x, p.z, 0.35), best = null, near = 4;
+  pads.forEach(function (q) {
+    if (q === here) return;
+    var tx = clamp(px, q.x - q.w / 2 + 0.6, q.x + q.w / 2 - 0.6), tz = clamp(pz, q.z - q.d / 2 + 0.6, q.z + q.d / 2 - 0.6), far = Math.hypot(tx - px, tz - pz), reach = Math.hypot(tx - p.x, tz - p.z);
+    if (far < near && reach < speed * AIR * 1.5 && (tx - p.x) * x + (tz - p.z) * y > 0.3 * l * reach) { near = far; best = {x: (tx - p.x) / AIR, z: (tz - p.z) / AIR}; }
+  });
+  p.aim = best;
+}
+// height: steps up on to platforms, jumps and comes down, and the lava gets anyone who touches it
+function heights(p, dt) {
+  var ground = liftAt(p.x, p.z);
+  if (p.air) {
+    p.vy -= GRAVITY * dt; p.lift += p.vy * dt;
+    if (p.vy < 0 && p.lift <= ground) { p.lift = ground; p.air = false; p.aim = null; p.off = 0; }
+    return;
+  }
+  p.lift += (ground - p.lift) * Math.min(1, dt * 18);
+  if (lava.state !== 'hot' || padAt(p.x, p.z, 0.35)) { p.off = 0; return; }
+  p.off = (p.off || 0) + dt;  // a moment's grace at the edge, long enough to jump
+  if (p.off > 0.12) sink(p);
+}
+function sink(p) {
+  p.bubble = players.length > 1 ? 7 : 3; p.swing = null; p.air = false; p.aim = null; p.off = 0;
+  burst(p.x, 0.3, p.z, '#ff8a1c', 20); sfx('ouch'); cheer(SINGERS[p.who].name + ' is in a bubble!', '');
+}
 function lavaAlarm() {
   lava.state = 'count'; lava.left = 10; lava.said = 99; lava.clock = 0;
   lava.song = hasSong('lava');
@@ -293,19 +332,26 @@ function lavaStep(dt) {
     if (lava.left <= 0) lavaFlip();
   } else if (lava.state === 'hot') {
     lava.left -= dt;
-    if (lava.left <= 0) { lava.state = 'done'; scene.remove(lava.mesh); cheer('Phew! All clear!'); sfx('gift'); }
+    lava.rise = Math.min(1, lava.rise + dt * 2.5); lava.stones.group.position.y = (lava.rise - 1) * 0.8;
+    if (lava.left <= 0) {
+      lava.state = 'done'; scene.remove(lava.mesh); scene.remove(lava.stones.group); pads = pads.filter(function (q) { return !q.stone; });
+      cheer('Phew! All clear!'); sfx('gift');
+    }
   }
 }
 function lavaFlip() {
-  lava.state = 'hot'; lava.left = 7; sfx('lava'); cheer('THE FLOOR IS LAVA!', 'The floor is lava!');
+  lava.state = 'hot'; lava.left = 20; sfx('lava'); cheer('THE FLOOR IS LAVA!', 'The floor is lava!');
   lava.mesh = lavaSheet(); scene.add(lava.mesh);
   shots.forEach(function (q) { if (q.foe) q.life = 0; });
-  players.forEach(function (p) {
-    if (p.bubble <= 0 && !padAt(p.x, p.z, 0.35)) { p.bubble = players.length > 1 ? 7 : 3; p.swing = null; burst(p.x, 0.3, p.z, '#ff8a1c', 20); sfx('ouch'); }
-  });
+  players.forEach(function (p) { if (p.bubble <= 0 && !p.air && !padAt(p.x, p.z, 0.35)) sink(p); });
+  // stepping stones rise, and fresh demons come to fight over them
+  lava.stones = lavaStones(); scene.add(lava.stones.group); lava.rise = 0; pads = pads.concat(lava.stones.pads);
+  var n = 3 + (players.length > 1 ? 2 : 0);
+  for (var i = 0; i < n; i++) spawn(['ghost', 'imp', 'hopper', 'ghost', 'imp'][i], rand(-9, 9), rand(-6, 1), 0.8 + i * 0.5);
 }
 
 // ---------- each frame ----------
+function demonHeight(d) { return d.y + (lava.state === 'hot' ? Math.max(0.35, liftAt(d.x, d.z)) : liftAt(d.x, d.z)); }
 function movePlayer(p, dt) {
   var i = p.input, x = i.x, y = i.y;
   if (p.easy) {
@@ -322,19 +368,15 @@ function movePlayer(p, dt) {
   var speed = (p.easy ? 6 : 7.5) * (1 + (p.gift.fast || 0) * 0.14);
   if (p.swing) speed *= 0.4;
   if (x || y) { var n = Math.hypot(x, y); p.dir = {x: x / n, y: y / n}; if (!p.swing) p.face = Math.atan2(x, y); }
-  var on = lava.state === 'hot' && padAt(p.x, p.z, 0.35);
-  if (on) {
-    var nx = p.x + x * speed * dt, nz = p.z + y * speed * dt;
-    if (Math.abs(nx - on.x) <= on.w / 2 + 0.3) p.x = nx;
-    if (Math.abs(nz - on.z) <= on.d / 2 + 0.3) p.z = nz;
-    p.moving = !!(x || y); return;
-  }
+  p.stick = {x: x, y: y};
+  // a helped jump flies itself to the platform it picked
+  if (p.air && p.aim) { x = p.aim.x / speed; y = p.aim.z / speed; }
   p.x = clamp(p.x + x * speed * dt, -HALF_W, HALF_W); p.z = clamp(p.z + y * speed * dt, doorOpen && Math.abs(p.x) < 1.6 ? -HALF_D - 1.2 : -HALF_D, HALF_D);
   p.moving = !!(x || y);
 }
 function update(dt) {
   players.forEach(function (p, idx) {
-    p.safe -= dt; p.cool -= dt; if (p.bubble > 0) p.swing = null;
+    p.safe -= dt; p.cool -= dt; if (p.bubble > 0) { p.swing = null; p.air = false; p.aim = null; }
     if (p.bubble > 0) {
       p.bubble -= dt;
       var friend = players[1 - idx];
@@ -348,10 +390,12 @@ function update(dt) {
       return;
     }
     movePlayer(p, dt);
+    heights(p, dt);
+    if (p.bubble > 0) return;
     var aiming = !p.easy && Math.hypot(p.input.cx, p.input.cy) > 0.35;
     // Easy Step swings by itself whenever a demon is in reach
     var near = p.easy && nearest(p.x, p.z);
-    if (p.cool <= 0 && (p.input.a || aiming || (near && Math.hypot(near.x - p.x, near.z - p.z) < bladeRange(p) + near.r - 0.4))) attack(p);
+    if (p.cool <= 0 && (p.input.swing || aiming || (near && Math.hypot(near.x - p.x, near.z - p.z) < bladeRange(p) + near.r - 0.4))) attack(p);
     swingStep(p);
     p.pets.forEach(function (pet, k) {
       pet.cool -= dt;
@@ -368,7 +412,6 @@ function update(dt) {
     var p = null, best = 1e9;
     players.forEach(function (q) { if (q.bubble <= 0) { var l = Math.hypot(q.x - d.x, q.z - d.z); if (l < best) { best = l; p = q; } } });
     d.y = 0;
-    if (lava.state === 'hot') return;
     if (p) {
       var dx = (p.x - d.x) / (best || 1), dz = (p.z - d.z) / (best || 1), sp = 1.7 + Math.min(tour - 1, 4) * 0.15, easyOnly = players.every(function (q) { return q.easy; });
       if (easyOnly) sp *= 0.75;
@@ -383,7 +426,7 @@ function update(dt) {
     }
     d.x = clamp(d.x + d.kx * dt, -HALF_W, HALF_W); d.z = clamp(d.z + d.kz * dt, -HALF_D, HALF_D); d.kx *= Math.max(0, 1 - dt * 8); d.kz *= Math.max(0, 1 - dt * 8);
     demons.forEach(function (e) { if (e !== d && t >= e.born) { var ex = d.x - e.x, ez = d.z - e.z, l = Math.hypot(ex, ez); if (l < 1.2 && l > 0.01) { d.x += ex / l * dt * 2; d.z += ez / l * dt * 2; } } });
-    if (t > d.safeUntil && d.y < 1) players.forEach(function (q) { if (Math.hypot(q.x - d.x, q.z - d.z) < d.r + 0.4) hurt(q); });
+    if (t > d.safeUntil && d.y < 1) players.forEach(function (q) { if (q.lift - demonHeight(d) < 1.2 && Math.hypot(q.x - d.x, q.z - d.z) < d.r + 0.4) hurt(q); });
   });
   if (boss) {
     var b = boss; b.cool -= dt; b.x = Math.sin((t - screenAt) * 0.4) * 5;
@@ -394,13 +437,13 @@ function update(dt) {
       else { var a = Math.atan2(who.x - b.x, who.z - b.z); for (var k = -2; k <= 2; k++) foeShot(b.x, b.z, Math.sin(a + k * 0.3), Math.cos(a + k * 0.3), spd, col); }
       b.turn++; b.cool = kids ? 3 : 2.3;
     }
-    players.forEach(function (q) { if (Math.hypot(q.x - b.x, q.z - b.z) < b.r + 0.3) hurt(q); });
+    players.forEach(function (q) { if (q.lift < 1.5 && Math.hypot(q.x - b.x, q.z - b.z) < b.r + 0.3) hurt(q); });
   }
   shots.forEach(function (s) {
     s.life -= dt; s.x += s.vx * dt; s.z += s.vz * dt;
     if (Math.abs(s.x) > HALF_W + 2 || Math.abs(s.z) > HALF_D + 2) s.life = 0;
     if (s.life <= 0) return;
-    if (s.foe) players.forEach(function (p) { if (s.life > 0 && p.bubble <= 0 && Math.hypot(p.x - s.x, p.z - s.z) < s.r + 0.4) { hurt(p); s.life = 0; } });
+    if (s.foe) players.forEach(function (p) { if (s.life > 0 && p.bubble <= 0 && p.lift < 1.4 && Math.hypot(p.x - s.x, p.z - s.z) < s.r + 0.4) { hurt(p); s.life = 0; } });
     else {
       targets().forEach(function (d) {
         if (s.life > 0 && s.hit.indexOf(d) < 0 && Math.hypot(d.x - s.x, d.z - s.z) < s.r + d.r) { s.hit.push(d); damage(d, s.dmg); burst(s.x, 1, s.z, '#ffffff', 3); if (!s.pierce) s.life = 0; }
@@ -482,6 +525,7 @@ function press(id, k) {
     if (k === 'start') { paused = true; pausePick = 0; return; }
     if (!p) { if (k === 'a' && players.length < 2) addLate(id); return; }
     if (k === 'b' && p.bubble <= 0) spin(p);
+    if (k === 'a' && p.bubble <= 0) jump(p);
   }
 }
 // someone can jump in halfway: they join at the start of a fresh copy of this stage
@@ -518,7 +562,7 @@ function invite(src) { inviteImage = new Image(); inviteImage.src = src; }
 
 // ---------- keyboard and browser gamepads, for trying it away from the Shield ----------
 var KEYS = {KeyW: ['k1', 'y', -1], KeyS: ['k1', 'y', 1], KeyA: ['k1', 'x', -1], KeyD: ['k1', 'x', 1], Space: ['k1', 'a', 1], KeyE: ['k1', 'b', 1], KeyQ: ['k1', 'hop', 1], Escape: ['k1', 'start', 1],
-  ArrowUp: ['k2', 'y', -1], ArrowDown: ['k2', 'y', 1], ArrowLeft: ['k2', 'x', -1], ArrowRight: ['k2', 'x', 1], Enter: ['k2', 'a', 1], ShiftRight: ['k2', 'b', 1],
+  ArrowUp: ['k2', 'y', -1], ArrowDown: ['k2', 'y', 1], ArrowLeft: ['k2', 'x', -1], ArrowRight: ['k2', 'x', 1], Enter: ['k2', 'a', 1], ShiftRight: ['k2', 'b', 1], KeyF: ['k1', 'swing', 1], Slash: ['k2', 'swing', 1],
   KeyI: ['k1', 'cy', -1], KeyK: ['k1', 'cy', 1], KeyJ: ['k1', 'cx', -1], KeyL: ['k1', 'cx', 1]};
 ['keydown', 'keyup'].forEach(function (type) {
   document.addEventListener(type, function (e) {
@@ -533,7 +577,7 @@ function pollPads() {
     if (!g) return;
     var id = 'w' + g.index, b = function (n) { return g.buttons[n] && g.buttons[n].pressed ? 1 : 0; };
     var ax = function (v) { return Math.abs(v || 0) > 0.15 ? Math.round(v * 20) / 20 : 0; };
-    var now = {x: b(14) ? -1 : b(15) ? 1 : ax(g.axes[0]), y: b(12) ? -1 : b(13) ? 1 : ax(g.axes[1]), cx: ax(g.axes[2]), cy: ax(g.axes[3]), a: b(0), b: b(1) || b(2), hop: b(3), start: b(9)};
+    var now = {x: b(14) ? -1 : b(15) ? 1 : ax(g.axes[0]), y: b(12) ? -1 : b(13) ? 1 : ax(g.axes[1]), cx: ax(g.axes[2]), cy: ax(g.axes[3]), a: b(0), b: b(1), swing: b(2), hop: b(3), start: b(9)};
     var was = polled[id] || {};
     for (var k in now) if (now[k] !== (was[k] || 0)) input(id, k, now[k]);
     polled[id] = now;
@@ -608,19 +652,19 @@ function trail(p, dt, run) {
 function animate(dt) {
   players.forEach(function (p) {
     var m = p.model, b = p.bubble > 0, run = p.moving && !b && !p.swing;
-    p.lift += (liftAt(p.x, p.z) - p.lift) * Math.min(1, dt * 18);
     var lift = b ? 0.7 + Math.sin(t * 3) * 0.2 : p.lift;
     m.position.set(p.x, lift, p.z);
     var d = Math.atan2(Math.sin(p.face - p.yaw), Math.cos(p.face - p.yaw)); p.yaw += d * Math.min(1, dt * (p.swing ? 40 : 14)); m.rotation.y = p.yaw;
-    pose(p, run, p.swing ? (t - p.swing.at) / p.swing.dur : 0);
+    pose(p, run && !p.air, p.swing ? (t - p.swing.at) / p.swing.dur : 0);
+    if (p.air && !p.swing) { var u = m.userData; u.legs.forEach(function (l, i) { l.thigh.rotation.x = i ? 0.35 : -1; l.shin.rotation.x = i ? 0.5 : 1.3; }); }
     trail(p, dt, run);
     m.visible = b || p.safe <= 0 || !!p.swing || (t * 14 | 0) % 2 === 0;
-    p.mark.position.set(p.x, 0.06 + p.lift, p.z);
+    p.mark.position.set(p.x, liftAt(p.x, p.z), p.z); p.mark.visible = !b;
     p.shieldMesh.visible = p.shield && !b; p.shieldMesh.position.set(p.x, 1.7, p.z); p.shieldMesh.rotation.y = t;
     p.bubbleMesh.visible = b; p.bubbleMesh.position.set(p.x, 1.8 + lift, p.z); p.bubbleMesh.rotation.y = t * 0.7;
   });
   demons.forEach(function (d) {
-    d.m.position.set(d.x, lava.state === 'hot' ? -0.5 : d.y + liftAt(d.x, d.z), d.z);
+    d.m.position.set(d.x, demonHeight(d), d.z);
     var u = d.m.userData, hurtNow = t - d.hit < 0.15, w = Math.sin(t * 9 + d.seed);
     u.body.scale.set(hurtNow ? 1.2 : 1, hurtNow ? 0.82 : 1, hurtNow ? 1.2 : 1);
     if (u.legs) { u.legs[0].rotation.x = w * 0.7; u.legs[1].rotation.x = -w * 0.7; u.arms[0].rotation.x = -0.7 - w * 0.5; u.arms[1].rotation.x = -0.7 + w * 0.5; u.head.rotation.z = w * 0.08; }
@@ -673,7 +717,7 @@ function draw() {
       text('◀ ' + SINGERS[p.who].name + ' ▶', x + 240, 160, 48, '#fff');
       box(x + 40, 500, 400, 74, p.easy ? '#18c7b8' : '#9b5de5');
       text(p.easy ? '✚  EASY STEP' : '✦  FREE STEP', x + 240, 538, 38);
-      text(p.easy ? 'Left, right, up, down. Swings for you.' : 'Move anywhere. Right stick slashes.', x + 240, 598, 24);
+      text(p.easy ? 'A jumps. Swings for you.' : 'A jumps. X or right stick swings.', x + 240, 598, 24);
       text(p.ready ? '✔ READY!' : '▲▼ step' + (openOutfits() > 1 ? '   Y jacket' : '') + '   A ready', x + 240, 630, 26, p.ready ? '#7bdc4a' : '#ffd23f');
     }
     if (players.length < 2) text('One player can start alone', W / 2, 690, 24);

@@ -18,8 +18,10 @@ function moving(material) {
   return material;
 }
 var SHARED = {
-  lit: moving(new T.MeshLambertMaterial({vertexColors: true, color: '#c4c4c4'})),
-  glow: moving(new T.MeshBasicMaterial({vertexColors: true, side: T.DoubleSide}))
+  lit: moving(new T.MeshLambertMaterial({vertexColors: true, color: '#787878'})),
+  padLit: moving(new T.MeshLambertMaterial({vertexColors: true, color: '#b8b8b8'})),
+  padGlow: moving(new T.MeshBasicMaterial({vertexColors: true, side: T.DoubleSide})),
+  glow: moving(new T.MeshBasicMaterial({vertexColors: true, side: T.DoubleSide, color: '#a6a6a6'}))
 };
 function Bag() { this.parts = {}; }
 // kind: 'lit' or 'glow', or a material of its own (textured)
@@ -49,7 +51,7 @@ Bag.prototype.build = function (parent, owned) {
 var TMATS = {};
 function textured(key, w, h, paint, opts) {
   if (TMATS[key]) return TMATS[key];
-  var tex = canvasTex('room-' + key, w, h, paint, [1, 1]), o = {map: tex, vertexColors: true, side: T.DoubleSide};
+  var tex = canvasTex('room-' + key, w, h, paint, [1, 1]), o = {map: tex, vertexColors: true, side: T.DoubleSide, color: '#9a9a9a'};
   for (var k in opts || {}) o[k] = opts[k];
   var lit = o.lit; delete o.lit;
   return TMATS[key] = moving(lit ? new T.MeshLambertMaterial(o) : new T.MeshBasicMaterial(o));
@@ -414,7 +416,7 @@ function lavaSheet() {
       for (var i = 0; i < 70; i++) oval(g, rnd(0, 128), rnd(0, 128), rnd(5, 14), rnd(3, 9), any(['#ff8a1c', '#ffb82e', '#c82a08', '#ffd23f']));
       for (var k = 0; k < 14; k++) oval(g, rnd(0, 128), rnd(0, 128), rnd(4, 9), rnd(3, 6), '#5a1408');
     }, [5, 4]);
-    LAVA = new T.Mesh(new T.PlaneGeometry((HALF_W + 1) * 2, (HALF_D + 1) * 2 + 1.5), new T.MeshBasicMaterial({map: tex}));
+    LAVA = new T.Mesh(new T.PlaneGeometry((HALF_W + 1) * 2, (HALF_D + 1) * 2 + 1.5), new T.MeshBasicMaterial({map: tex, color: '#b4b4b4'}));
     LAVA.rotation.x = -Math.PI / 2; LAVA.position.set(0, 0.04, 0.75);
     LAVA.onBeforeRender = function () { tex.offset.set(Math.sin(CLOCK.value * 0.4) * 0.15, CLOCK.value * 0.05); };
   }
@@ -432,6 +434,16 @@ function drawPad(bag, p) {
   bag.add('glow', G.box, '#ffd23f', x, -0.95, z, w + 0.35, 0.12, d + 0.35);
 }
 
+// the things to stand on keep their own, brighter paint
+function raise(bag) { return {add: function (k, geo, c, x, y, z, sx, sy, sz, o) { bag.add(k === 'lit' ? 'padLit' : k === 'glow' ? 'padGlow' : k, geo, c, x, y + 0.56, z, sx, sy, sz, o); }}; }
+// extra stones that come up out of the lava so the jumps are short
+function lavaStones() {
+  var list = [[-3.5, 1.6], [3.5, 1.6], [-3.2, -1.8], [3.2, -1.8]].map(function (s) { return {x: s[0], z: s[1], w: 2.4, d: 2.2, kind: any(PAD_KINDS), stone: true}; });
+  var bag = new Bag(), g = new T.Group(), owned = [], up = raise(bag);
+  list.forEach(function (p) { drawPad(up, p); }); bag.build(g, owned);
+  return {pads: list, group: g};
+}
+
 // ---------- putting a room together ----------
 var owned = [];
 function buildRoom(v) {
@@ -443,7 +455,7 @@ function buildRoom(v) {
   DRESSING[v.name](bag, room);
   if (v.name !== 'Grand Stage') {
     room.pads = roomPads();
-    var raised = {add: function (k, geo, c, x, y, z, sx, sy, sz, o) { bag.add(k, geo, c, x, y + 0.56, z, sx, sy, sz, o); }};
+    var raised = raise(bag);
     room.pads.forEach(function (p) { drawPad(raised, p); });
   }
   // the door: a passage, two posts, and a gate that sinks away once the room is clear

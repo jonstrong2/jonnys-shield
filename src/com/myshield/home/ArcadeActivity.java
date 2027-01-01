@@ -194,7 +194,8 @@ public class ArcadeActivity extends Activity {
             case KeyEvent.KEYCODE_DPAD_UP: control = "y"; value = -1; break;
             case KeyEvent.KEYCODE_DPAD_DOWN: control = "y"; break;
             case KeyEvent.KEYCODE_DPAD_CENTER: case KeyEvent.KEYCODE_ENTER: case KeyEvent.KEYCODE_BUTTON_A: control = "a"; break;
-            case KeyEvent.KEYCODE_BUTTON_B: case KeyEvent.KEYCODE_BUTTON_X:
+            case KeyEvent.KEYCODE_BUTTON_X: control = "demons".equals(getIntent().getStringExtra("game")) ? "swing" : "b"; break;
+            case KeyEvent.KEYCODE_BUTTON_B:
             case KeyEvent.KEYCODE_MEDIA_REWIND: case KeyEvent.KEYCODE_MEDIA_FAST_FORWARD: control = "b"; break;
             case KeyEvent.KEYCODE_BUTTON_Y: control = "hop"; break;
             case KeyEvent.KEYCODE_BUTTON_L1: control = "l"; break;
