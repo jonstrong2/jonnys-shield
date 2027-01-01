@@ -13,13 +13,15 @@ public class Voice {
 
     Runnable quit;  // what "Quit game" in a pause menu does
 
-    Voice(Context c) {
+    Voice(Context c) { this(c, 1.35f, 0.95f); }
+
+    Voice(Context c, final float pitch, final float rate) {
         tts = new TextToSpeech(c.getApplicationContext(), new TextToSpeech.OnInitListener() {
             public void onInit(int status) {
                 if (status != TextToSpeech.SUCCESS) return;
                 tts.setLanguage(Locale.US);
-                tts.setPitch(1.35f);
-                tts.setSpeechRate(0.95f);
+                tts.setPitch(pitch);
+                tts.setSpeechRate(rate);
                 ready = true;
                 if (waiting != null) say(waiting);
             }

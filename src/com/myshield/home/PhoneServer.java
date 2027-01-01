@@ -49,15 +49,20 @@ class PhoneServer {
         void send(final String text) { frame(1, text.getBytes(Charset.forName("UTF-8"))); }
 
         private void frame(final int opcode, final byte[] data) {
-            if (data.length > 125 || writer.isShutdown()) return;
+            if (data.length > 65535 || writer.isShutdown()) return;
             try {
                 writer.execute(new Runnable() {
                     public void run() {
                         try {
-                            byte[] f = new byte[data.length + 2];
+                            int head = data.length > 125 ? 4 : 2;  // longer messages carry a two-byte length
+                            byte[] f = new byte[data.length + head];
                             f[0] = (byte) (0x80 | opcode);
-                            f[1] = (byte) data.length;
-                            System.arraycopy(data, 0, f, 2, data.length);
+                            f[1] = (byte) (head == 4 ? 126 : data.length);
+                            if (head == 4) {
+                                f[2] = (byte) (data.length >> 8);
+                                f[3] = (byte) data.length;
+                            }
+                            System.arraycopy(data, 0, f, head, data.length);
                             out.write(f);
                             out.flush();
                         } catch (IOException e) {

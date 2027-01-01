@@ -48,3 +48,5 @@ Run `./build.sh` (needs the packages listed at the top of the script). The signi
 
 ## Credits
 QR codes use [ZXing](https://github.com/zxing/zxing) (Apache License 2.0).
+
+**Be Kind, Rewind** is grown-up trivia (1985 to 2010) for one to eight players, with phones as buzzers: scan the code on the TV, on the same Wi-Fi. It has crude roasts. Music rounds need the internet and play from YouTube. The game lives in `assets/games/rewind/`.

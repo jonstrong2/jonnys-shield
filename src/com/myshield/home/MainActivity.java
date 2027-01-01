@@ -45,7 +45,8 @@ public class MainActivity extends Activity {
         {"pepper", "\uD83D\uDC37\nPepper Pig", "ks"},
         {"reggie", "\uD83E\uDD9D\nReggie Raccoon 64", "s"},
         {"blocks", "\uD83E\uDDE9\nElsie\u2019s Block Adventure", "ks"},
-        {"drift", "\uD83C\uDFCE\nNeon Drift", "ms"}};
+        {"drift", "\uD83C\uDFCE\nNeon Drift", "ms"},
+        {"rewind", "\uD83D\uDCFC\nBe Kind, Rewind", "ms"}};
     private static final String[][] FILTERS = {{"", "All"}, {"k", "Kids"}, {"m", "Multiplayer"},
         {"s", "Single player"}, {"r", "Recently played"}};
     private String filter = "";
@@ -551,6 +552,7 @@ public class MainActivity extends Activity {
         focusPkg = "game" + id;
         if (id.equals("drift")) open(new Intent(this, ArcadeActivity.class));
         else if (id.equals("eleanor") || id.equals("elsie") || id.equals("blocks") || id.equals("pepper") || id.equals("demons")) open(new Intent(this, ArcadeActivity.class).putExtra("game", id));
+        else if (id.equals("rewind")) open(new Intent(this, RewindActivity.class));
         else if (id.equals("reggie")) open(web("pad").putExtra("url", "https://jonstrong2.github.io/reggie-raccoon/"));
     }
 
