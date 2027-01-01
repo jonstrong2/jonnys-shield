@@ -17,11 +17,13 @@ Sort the Games screen with the bar at the top: All, Kids, Multiplayer, Single pl
 
 **Eleanor’s Crib Life Adventure** is a gentle 3D platformer: a playroom and ten open worlds with friends, jobs, rides and secrets, with original dolls, a 1-2-3 jump, a stomp, a foam dart blaster, toy enemies, five stars per level, a doll to free in each, outfits to unlock and a claw machine boss. A missed jump floats you back a little way in a bubble. Gamepad: stick moves, A jumps, B shoots (stomps in the air), right stick or L/R turns the view, Start pauses. Hold Back to leave. Progress saves by itself.
 
+**Kids Pop Demon Slayers** is a sword-swinging room crawler for one or two players: original pop-star heroes, silly demons, trapped fans, a present after each room and a boss at the end. Nobody can lose. Each player picks Free Step (move any way, right stick slashes) or Easy Step (either stick goes left, right, up or down, and the sword swings by itself). A or the right stick swings, B spins or sets off the Golden Song, Start pauses. Hold Back to leave.
+
 **Elsie’s Number Blocks** is a bright 3D world for a 4 year old: start as one block, collect blocks to grow to twelve, and catch giant friendly bugs with a bubble gun. A new town, fields and sky each time, with a cheery voice. Gamepad: stick walks, A shoots bubbles, B jumps, right stick or L/R turns the view. A phone can scan the code on the start screen. Hold Back to leave.
 
 **Neon Drift** is an original hover racer for one or two players: three tracks, rivals, a time trial with a ghost, electric rails, a healing lane, speed pads and boost. Play with the Shield remote, gamepads, or phones that scan the code on its menu. Start or Play/Pause pauses; Back pauses, then leaves from the pause screen.
 
-Eleanor’s Crib Life Adventure, Elsie’s Number Blocks and Block Adventure, Pepper Pig, Reggie Raccoon 64 and Neon Drift. In the kids’ games, hold **Back** to leave.
+Eleanor’s Crib Life Adventure, Elsie’s Number Blocks and Block Adventure, Pepper Pig, Reggie Raccoon 64, Kids Pop Demon Slayers and Neon Drift. In the kids’ games, hold **Back** to leave.
 
 ## Make it always on
 Open the app, choose **Customize > Advanced > Always-on service**, then turn on **Jonny's Shield: always on**.

@@ -43,7 +43,7 @@ public class ArcadeActivity extends Activity {
         setContentView(web);
         String game = getIntent().getStringExtra("game");
         if (game == null) game = "drift";
-        kid = game.equals("elsie") || game.equals("eleanor") || game.equals("blocks") || game.equals("pepper");
+        kid = game.equals("elsie") || game.equals("eleanor") || game.equals("blocks") || game.equals("pepper") || game.equals("demons");
         if (kid) {
             voice = new Voice(this);
             voice.quit = new Runnable() {
@@ -163,6 +163,7 @@ public class ArcadeActivity extends Activity {
         float trigger = Math.max(e.getAxisValue(MotionEvent.AXIS_RTRIGGER), e.getAxisValue(MotionEvent.AXIS_GAS));
         send(id, "gas", trigger > 0.3f ? 1 : 0);
         send(id, "cx", stick(e.getAxisValue(MotionEvent.AXIS_Z), 0));  // right stick turns the view
+        send(id, "cy", stick(e.getAxisValue(MotionEvent.AXIS_RZ), 0));  // and its up and down, for aiming
         return true;
     }
 

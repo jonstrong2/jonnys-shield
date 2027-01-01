@@ -40,6 +40,7 @@ public class MainActivity extends Activity {
     // id, tile label, which filters it belongs to (k kids, m multiplayer, s single player)
     private static final String[][] GAMES_ALL = {
         {"eleanor", "\uD83C\uDF80\nEleanor\u2019s Crib Life Adventure", "ks"},
+        {"demons", "\uD83C\uDFA4\nKids Pop Demon Slayers", "kms"},
         {"elsie", "\uD83C\uDF08\nElsie\u2019s Number Blocks", "ks"},
         {"pepper", "\uD83D\uDC37\nPepper Pig", "ks"},
         {"reggie", "\uD83E\uDD9D\nReggie Raccoon 64", "s"},
@@ -549,7 +550,7 @@ public class MainActivity extends Activity {
         prefs.edit().putString("recent", TextUtils.join(",", r)).apply();
         focusPkg = "game" + id;
         if (id.equals("drift")) open(new Intent(this, ArcadeActivity.class));
-        else if (id.equals("eleanor") || id.equals("elsie") || id.equals("blocks") || id.equals("pepper")) open(new Intent(this, ArcadeActivity.class).putExtra("game", id));
+        else if (id.equals("eleanor") || id.equals("elsie") || id.equals("blocks") || id.equals("pepper") || id.equals("demons")) open(new Intent(this, ArcadeActivity.class).putExtra("game", id));
         else if (id.equals("reggie")) open(web("pad").putExtra("url", "https://jonstrong2.github.io/reggie-raccoon/"));
     }
 
