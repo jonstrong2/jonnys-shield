@@ -130,8 +130,9 @@ function walls(bag, v) {
   [-1, 1].forEach(function (d) { [-D + 0.8, 0.5, D - 2].forEach(function (z, k) { bag.add('lit', G.cyl, shade(v.trim, -0.55), d * (W - 0.15), H / 2, z, 0.28, H, 0.28); bag.add('glow', G.gem, k % 2 ? '#ffc933' : v.trim, d * (W - 0.65), 3.5, z, 0.32, 0.46, 0.32); }); });
 }
 // a person in the crowd or on the street: two boxes, a head, and something glowing held up
-function person(bag, x, y, z, s, phase, holds) {
+function person(bag, x, y, z, s, phase, holds, dim) {
   var body = any(['#4a3a78', '#7a2f62', '#2f5a80', '#3f6a4a', '#8a4a30', '#5a5a90']), skin = any(['#f6c8a4', '#c98e66', '#8d5a3c']), hop = [0, 0.35 * s, 0, phase];
+  if (dim) { body = shade(body, -dim); skin = shade(skin, -dim); }
   bag.add('lit', G.box, body, x, y + 0.55 * s, z, 0.55 * s, 1.1 * s, 0.4 * s, {move: hop});
   bag.add('lit', G.head, skin, x, y + 1.36 * s, z, 0.27 * s, 0.27 * s, 0.27 * s, {move: hop});
   if (holds) {
@@ -146,12 +147,12 @@ function flashes(room, spots, n) {
   var pos = new Float32Array(n * 3), geo = new T.BufferGeometry(), cv = document.createElement('canvas');
   cv.width = cv.height = 32; var c = cv.getContext('2d'), q = c.createRadialGradient(16, 16, 0, 16, 16, 16); q.addColorStop(0, '#ffffff'); q.addColorStop(0.25, 'rgba(255,255,255,.9)'); q.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = q; c.fillRect(0, 0, 32, 32);
   geo.setAttribute('position', new T.BufferAttribute(pos, 3));
-  var pts = new T.Points(geo, new T.PointsMaterial({size: 2.6, map: new T.CanvasTexture(cv), transparent: true, depthWrite: false, blending: T.AdditiveBlending}));
+  var pts = new T.Points(geo, new T.PointsMaterial({size: 3.4, map: new T.CanvasTexture(cv), transparent: true, depthWrite: false, blending: T.AdditiveBlending}));
   pts.frustumCulled = false; room.group.add(pts); room.owned.push(geo);
   var next = 0, i = 0;
   room.ticks.push(function (t) {
-    if (t < next) return; next = t + 0.05;
-    for (var k = 0; k < 2; k++) { var s = any(spots); pos[i * 3] = s[0]; pos[i * 3 + 1] = s[1] + 1.8; pos[i * 3 + 2] = s[2] + 0.3; i = (i + 1) % n; }
+    if (t < next) return; next = t + 0.045;
+    for (var k = 0; k < 4; k++) { var s = any(spots); pos[i * 3] = s[0]; pos[i * 3 + 1] = s[1] + 1.8; pos[i * 3 + 2] = s[2] + 0.3; i = (i + 1) % n; }
     geo.attributes.position.needsUpdate = true;
   });
 }
@@ -202,7 +203,7 @@ var VENUES = [
   }},
   {name: 'Night Market', floor: 'stones', f: '#5a4a68', trim: '#ffc933', sky: '#1c0e2c', amb: '#ffe8d0', cam: OPEN, fog: [70, 180], build: function (room, bag) {
     sky(bag, 30, 60, '#ffd9a0'); rail(bag, '#ffc933');
-    bag.add('lit', G.box, '#3a2c48', 0, -0.6, -20, 90, 1, 40);
+    ground(bag, 'road', groundPaint('#2a2038', ['#382c4a', '#1e1830', '#4a3a5a']), -0.5, -20, 100, 44);
     var words = ['떡볶이', '라면', '호떡', '김밥', '만두', '어묵'];
     [[-16, -11], [-9, -12], [9, -12], [16, -11], [-18, -3], [18, -3], [-18, 4], [18, 4]].forEach(function (s, i) {
       var x = s[0], z = s[1], col = NEON[i % 6];
@@ -213,7 +214,7 @@ var VENUES = [
       person(bag, x + rnd(-1.5, 1.5), 0, z + 2.2, 1.2, rnd(0, 6));
     });
     for (var row = 0; row < 3; row++) for (var x = -20; x <= 20; x += 2) bag.add('glow', G.ball, x % 4 ? '#ff6a3d' : '#ffd23f', x, 6.4 - row * 0.4 - Math.cos(x / 6) * 0.7, -9.5 - row * 4, 0.42, 0.5, 0.42, {move: [0.25, 0, 0, x + row]});
-    city(bag, [[-55, 55, -30, 4, 11], [-80, 80, -48, 6, 14]], -1);
+    city(bag, [[-55, -27, -28, 4, 10], [27, 55, -28, 4, 10]], -1);
   }},
   {name: 'Subway', floor: 'tiles', f: '#8a92a0', trim: '#12b5a8', sky: '#080c14', amb: '#e8fff8', cam: OPEN, fog: [60, 150], build: function (room, bag) {
     var D = HALF_D + 1;
@@ -241,7 +242,6 @@ var VENUES = [
   }},
   {name: 'Neon Dojo', floor: 'boards', f: '#8a5a3a', trim: '#ff3f98', sky: '#1a0f3c', amb: '#fff0ff', cam: OPEN, fog: [70, 200], build: function (room, bag) {
     sky(bag, 30, 120, '#fff0d8'); rail(bag, '#ff3f98');
-    bag.add('lit', G.box, '#1c3a34', 0, -0.8, -20, 100, 1, 50);
     bag.add('lit', G.box, '#2a5a80', 9, -0.25, -16, 13, 0.1, 8);
     for (var i = 0; i < 16; i++) bag.add('glow', G.ball, i % 2 ? '#ff8a3d' : '#ffffff', rnd(3.5, 14.5), -0.15, rnd(-19, -13), 0.45, 0.06, 0.2, {ry: rnd(0, 3), move: [0.5, 0, 0.2, i]});
     [[-19, -14], [-11, -18], [-26, -6], [19, -12], [24, -2], [-22, 5], [3, -26], [-4, -30]].forEach(function (t, k) {
@@ -291,7 +291,6 @@ var VENUES = [
   }},
   {name: 'Lantern Palace', floor: 'stones', f: '#8a7260', trim: '#ff5a4a', sky: '#14123c', amb: '#fff0d8', cam: OPEN, fog: [70, 200], build: function (room, bag) {
     sky(bag, 30, 130, '#ffeab0'); rail(bag, '#ff5a4a');
-    bag.add('lit', G.box, '#4a3e48', 0, -0.8, -20, 100, 1, 50);
     function hall(x, z, w) {
       bag.add('lit', G.box, '#c9b8a0', x, 0.4, z, w + 3, 1.4, 7); bag.add('lit', G.box, '#a83238', x, 2.8, z, w, 3.6, 5);
       for (var c = -w / 2 + 1; c <= w / 2 - 1; c += 2) { bag.add('lit', G.cyl, '#7a1c28', x + c - 0.9, 2.8, z + 2.6, 0.22, 3.6, 0.22); bag.add('glow', G.box, '#ffd98a', x + c, 2.4, z + 2.55, 1.1, 2.2, 0.06); }
@@ -328,7 +327,6 @@ var VENUES = [
   }},
   {name: 'Star Park', floor: 'boards', f: '#b06a9a', trim: '#b54cff', sky: '#1a0f48', amb: '#f4e8ff', cam: OPEN, fog: [80, 220], build: function (room, bag) {
     sky(bag, 30, 130, '#fff4c8'); rail(bag, '#b54cff');
-    bag.add('lit', G.box, '#24406a', 0, -0.9, -25, 140, 1, 70);
     // the big wheel
     var wx = -15, wy = 5, wz = -36;
     [-1, 1].forEach(function (d) { bag.add('lit', G.box, '#c9d2f0', wx + d * 3.5, 1.5, wz - 0.6, 0.7, 12, 0.5, {rz: d * 0.4}); });
@@ -349,7 +347,6 @@ var VENUES = [
   }},
   {name: 'Aquarium', floor: 'tiles', f: '#2a7a90', trim: '#46d6f5', sky: '#06304c', amb: '#c8f4ff', cam: OPEN, fog: [30, 90], build: function (room, bag) {
     rail(bag, '#7fffd4'); base(bag, '#0e4660', 3);
-    bag.add('lit', G.box, '#c9b07a', 0, -3.4, -25, 120, 1, 60);
     for (var i = 0; i < 90; i++) { var x = rnd(-40, 40), z = rnd(-42, -11), h = rnd(2, 7); bag.add('lit', G.cone, any(['#2fae6a', '#1f8a5a', '#7bdc4a']), x, -3 + h / 2, z, 0.4, h, 0.4, {move: [0.6, 0, 0, i]}); }
     for (var c = 0; c < 26; c++) bag.add('glow', G.ball, any(['#ff6a8a', '#ff9a4a', '#c86aff']), rnd(-34, 34), -2.6, rnd(-36, -10), rnd(0.5, 1.6));
     for (var b = 0; b < 90; b++) bag.add('glow', G.ball, '#bfefff', rnd(-26, 26), rnd(-2, 8), rnd(-30, -10), 0.14, 0.14, 0.14, {move: [0.2, 1.4, 0, b]});
@@ -363,8 +360,6 @@ var VENUES = [
   }},
   {name: 'Snow Festival', floor: 'snow', f: '#b4c4e0', trim: '#46d6f5', sky: '#1a2458', amb: '#e8f0ff', cam: OPEN, fog: [70, 200], build: function (room, bag) {
     sky(bag, 30, 120, '#eef6ff'); rail(bag, '#46d6f5');
-    bag.add('lit', G.box, '#7c8cb4', 0, -0.9, -25, 140, 1, 70);
-    [[-32, -44, 13], [-8, -56, 18], [22, -48, 15], [46, -52, 12]].forEach(function (m) { bag.add('lit', G.cone, '#5a6aa0', m[0], m[2] / 2 - 1, m[1], m[2], m[2], 8); bag.add('lit', G.cone, '#ffffff', m[0], m[2] - 2.6, m[1] + 0.2, m[2] * 0.3, m[2] * 0.3, 2.5); });
     for (var i = 0; i < 34; i++) { var x = rnd(-34, 34), z = rnd(-32, -11); if (Math.abs(x) < 5 && z > -18) continue; bag.add('lit', G.cyl, '#5a3a30', x, 0.3, z, 0.25, 1.2, 0.25); [0, 1, 2].forEach(function (k) { bag.add('lit', G.cone, '#2a7a68', x, 1.5 + k * 0.9, z, 1.6 - k * 0.4, 1.4, 1.6 - k * 0.4); }); bag.add('glow', G.gem, any(NEON), x + rnd(-0.6, 0.6), rnd(1.4, 3), z + 1.1, 0.2, 0.2, 0.2, {move: [0, 0.1, 0, i]}); }
     // igloo, snow friends and glowing ice towers
     bag.add('lit', G.ball, '#f4fbff', -14, -0.3, -9, 3.2); bag.add('glow', G.box, '#ffb347', -14, 0.6, -6.1, 1.2, 1.4, 0.3);
@@ -375,25 +370,7 @@ var VENUES = [
       bagP.build(g, room.owned); room.group.add(g); room.ticks.push(function (t) { g.position.y = 8 - (t * 0.9 + o) % 8; });
     });
   }},
-  // ---- the two special ones ----
-  {name: 'Floor is Lava', lava: true, trim: '#ff8a3d', sky: '#2a0a10', amb: '#ffd8c0', cam: INSIDE, fog: [45, 90], build: function (room, bag) {
-    var D = HALF_D + 1;
-    var tex = canvasTex('lava', 128, 128, function (g) {
-      R(g, 0, 0, 128, 128, '#e8420c');
-      for (var i = 0; i < 70; i++) oval(g, rnd(0, 128), rnd(0, 128), rnd(5, 14), rnd(3, 9), any(['#ff8a1c', '#ffb82e', '#c82a08', '#ffd23f']));
-      for (var k = 0; k < 14; k++) oval(g, rnd(0, 128), rnd(0, 128), rnd(4, 9), rnd(3, 6), '#5a1408');
-    }, [6, 5]);
-    var lavaGeo = new T.PlaneGeometry(44, 34), lava = new T.Mesh(lavaGeo, new T.MeshBasicMaterial({map: tex}));
-    lava.rotation.x = -Math.PI / 2; lava.position.set(0, -0.6, -2); room.group.add(lava); room.owned.push(lavaGeo);
-    room.cool = function () { lava.material = mat('#3a2430'); lava.position.y = -0.03; };
-    room.ticks.push(function (t) { tex.offset.set(Math.sin(t * 0.25) * 0.15, t * 0.03); if (lava.position.y < -0.1) lava.position.y = -0.6 + Math.sin(t * 2) * 0.05; });
-    for (var i = 0; i < 70; i++) bag.add('glow', G.ball, any(['#ffd23f', '#ff8a1c']), rnd(-14, 14), -0.75, rnd(-9, 9), 0.25, 0.25, 0.25, {move: [0, 0.6, 0, i * 1.7]});
-    // rocks round the edge and two volcanoes behind
-    for (var x = -22; x <= 22; x += 2.4) bag.add('lit', G.ball, '#3a2028', x, -0.5, -D - 5 - rnd(0, 2), rnd(1.4, 2.6), rnd(1.2, 3), 1.6);
-    [-1, 1].forEach(function (d) { for (var z = -10; z < 12; z += 2.6) bag.add('lit', G.ball, '#3a2028', d * rnd(13.5, 15), -0.5, z, rnd(1, 2), rnd(1, 2.4), 1.5); bag.add('lit', G.cone, '#4a2830', d * 17, 1.5, -20, 8, 9, 6); bag.add('glow', G.cyl, '#ff8a1c', d * 17, 5.6, -20, 1.1, 0.5, 1.1); for (var k = 0; k < 12; k++) bag.add('glow', G.gem, '#ffb82e', d * 17 + rnd(-1.5, 1.5), 6, -20 + rnd(-1, 1), 0.3, 0.3, 0.3, {move: [rnd(-1, 1), rnd(1.5, 4), 0, k]}); });
-    room.pads = lavaPads();
-    room.pads.forEach(function (p) { drawPad(bag, p); });
-  }},
+  // ---- the finale ----
   {name: 'Grand Stage', floor: 'stage', f: '#241a48', trim: '#ff3f98', sky: '#0a0418', amb: '#f4e8ff', cam: OPEN, fog: [60, 150], build: function (room, bag) {
     var W = HALF_W + 1.1, D = HALF_D + 1.1, spots = [];
     base(bag, '#1a1038', 2.6);
@@ -407,43 +384,41 @@ var VENUES = [
       bag.add('lit', G.cyl, '#c9d2f0', d * 11, 4, -D, 0.2, 8, 0.2); bag.add('lit', G.box, '#14101f', d * 10.4, 0.6, 5.5, 1.2, 1.2, 1); bag.add('glow', G.ring, '#46d6f5', d * 10.4, 0.7, 6.05, 0.35);
     });
     // the audience: behind, both sides, and down in front
-    var seat = function (x, y, z, s) { var r = Math.random(); person(bag, x + rnd(-0.25, 0.25), y, z + rnd(-0.2, 0.2), s, rnd(0, 6.3), r < 0.42 ? 'stick' : r < 0.72 ? 'phone' : null); spots.push([x, y, z]); };
+    var seat = function (x, y, z, s) { var r = Math.random(); person(bag, x + rnd(-0.25, 0.25), y, z + rnd(-0.2, 0.2), s, rnd(0, 6.3), r < 0.45 ? 'stick' : r < 0.78 ? 'phone' : null, 0.62); spots.push([x, y, z]); };
     var row, x, z;
-    for (row = 0; row < 7; row++) { var y = -2.4 + row * 0.75, bz = -D - 3 - row * 2.3; bag.add('lit', G.box, row % 2 ? '#241640' : '#1c1034', 0, y - 1.4, bz, 52 + row * 4, 2.8, 2.3); for (x = -25 - row * 2; x <= 25 + row * 2; x += 1.55) seat(x, y, bz, 1.25); }
+    for (row = 0; row < 7; row++) { var y = -2.4 + row * 0.75, bz = -D - 3 - row * 2.3; bag.add('lit', G.box, row % 2 ? '#0e0820' : '#080414', 0, y - 1.4, bz, 52 + row * 4, 2.8, 2.3); for (x = -25 - row * 2; x <= 25 + row * 2; x += 1.55) seat(x, y, bz, 1.25); }
     [-1, 1].forEach(function (d) {
-      for (row = 0; row < 5; row++) { var y2 = -2.4 + row * 0.9, sx = d * (W + 2 + row * 2); bag.add('lit', G.box, row % 2 ? '#241640' : '#1c1034', sx, y2 - 1.4, 0.5, 2, 2.8, 19); for (z = -8; z <= 9; z += 1.55) seat(sx, y2, z, 1.15); }
+      for (row = 0; row < 5; row++) { var y2 = -2.4 + row * 0.9, sx = d * (W + 2 + row * 2); bag.add('lit', G.box, row % 2 ? '#0e0820' : '#080414', sx, y2 - 1.4, 0.5, 2, 2.8, 19); for (z = -8; z <= 9; z += 1.55) seat(sx, y2, z, 1.15); }
     });
     for (row = 0; row < 2; row++) for (x = -17; x <= 17; x += 1.5) seat(x, -3.6 - row * 0.5, D + 3.2 + row * 1.8, 1.25);
     // lightsticks stretching into the dark
     for (var i = 0; i < 420; i++) { var far = rnd(-70, -27); bag.add('glow', G.box, any(NEON), rnd(-60, 60), 2.5 + (-27 - far) * 0.16 + rnd(-0.5, 0.5), far, 0.22, 0.7, 0.2, {move: [0.6, 0.35, 0, rnd(0, 6.3)]}); }
     signs(bag, [['사랑해', '#ff3f98', -23, 7, -30, 10], ['최고!', '#46d6f5', 23, 7, -30, 10]]);
-    flashes(room, spots, 14); beams(room, ['#ff3f98', '#46d6f5', '#ffd23f', '#b54cff'], -D - 2, 4.5);
+    flashes(room, spots, 36); beams(room, ['#ff3f98', '#46d6f5', '#ffd23f', '#b54cff'], -D - 2, 4.5);
     room.fireworks = true;
   }}];
 
-// ---------- the lava room's stepping places ----------
+// ---------- little stages to stand on (and to run for) ----------
 var PAD_KINDS = ['speaker', 'gift', 'keys', 'record', 'crate'];
-function padsTouch(a, b) {
-  var gx = Math.max(0, Math.abs(a.x - b.x) - (a.w + b.w) / 2), gz = Math.max(0, Math.abs(a.z - b.z) - (a.d + b.d) / 2);
-  return Math.hypot(gx, gz) < 1.7;
+// five spread round the room, clear of where the band comes in and of the door
+function roomPads() {
+  var kinds = shuffle(PAD_KINDS.slice());
+  return [[-7.2, 2.8], [7.2, 2.8], [-6, -3], [6, -3], [0, 0]].map(function (s, i) { return {x: s[0] + rnd(-0.8, 0.8), z: s[1] + rnd(-0.5, 0.5), w: 3.6, d: 2.8, kind: kinds[i]}; });
 }
-function padsConnected(pads) {
-  var seen = [pads[0]];
-  for (var i = 0; i < seen.length; i++) pads.forEach(function (p) { if (seen.indexOf(p) < 0 && padsTouch(seen[i], p)) seen.push(p); });
-  return seen.length === pads.length;
-}
-function lavaPads() {
-  var D = HALF_D;
-  // the start is first and the door step is second; neither is ever taken away
-  var pads = [{x: 0, z: 5.9, w: 21.4, d: 3.2, kind: 'start'}, {x: 0, z: -(D + 5.4) / 2 - 0.2, w: 21.4, d: D - 4.6 + 0.4 + 1.2, kind: 'door'}], grid = [];
-  [2.4, -1.6].forEach(function (z) { [-8.8, -4.4, 0, 4.4, 8.8].forEach(function (x) { grid.push({x: x, z: z, w: 3.4, d: 2.8, kind: any(PAD_KINDS)}); }); });
-  var all = pads.concat(grid), left = 1 + (Math.random() * 2 | 0);
-  shuffle(grid.slice()).forEach(function (p) {
-    if (!left) return;
-    var without = all.filter(function (q) { return q !== p; });
-    if (padsConnected(without)) { all = without; left--; }
-  });
-  return all;
+// the molten floor, laid over the room while it is hot
+var LAVA = null;
+function lavaSheet() {
+  if (!LAVA) {
+    var tex = canvasTex('lava', 128, 128, function (g) {
+      R(g, 0, 0, 128, 128, '#e8420c');
+      for (var i = 0; i < 70; i++) oval(g, rnd(0, 128), rnd(0, 128), rnd(5, 14), rnd(3, 9), any(['#ff8a1c', '#ffb82e', '#c82a08', '#ffd23f']));
+      for (var k = 0; k < 14; k++) oval(g, rnd(0, 128), rnd(0, 128), rnd(4, 9), rnd(3, 6), '#5a1408');
+    }, [5, 4]);
+    LAVA = new T.Mesh(new T.PlaneGeometry((HALF_W + 1) * 2, (HALF_D + 1) * 2 + 1.5), new T.MeshBasicMaterial({map: tex}));
+    LAVA.rotation.x = -Math.PI / 2; LAVA.position.set(0, 0.04, 0.75);
+    LAVA.onBeforeRender = function () { tex.offset.set(Math.sin(CLOCK.value * 0.4) * 0.15, CLOCK.value * 0.05); };
+  }
+  return LAVA;
 }
 function drawPad(bag, p) {
   var x = p.x, z = p.z, w = p.w, d = p.d, front = z + d / 2 + 0.02, i;
@@ -462,8 +437,15 @@ var owned = [];
 function buildRoom(v) {
   var g = new T.Group(), bag = new Bag(), room = {group: g, ticks: [], owned: [], pads: null, fireworks: false, cool: null};
   var W = HALF_W + 1, D = HALF_D + 1;
-  if (!v.lava) bag.add(floorMat(v), G.plane, '#ffffff', 0, 0, 0.75, W * 2, D * 2 + 1.5, 1, {rx: -Math.PI / 2, uv: [6, 4]});
+  var art = floorArt(v);
+  bag.add(art, G.plane, '#ffffff', 0, 0, 0.75, W * 2, D * 2 + 1.5, 1, {rx: -Math.PI / 2});
   v.build(room, bag, v);
+  DRESSING[v.name](bag, room);
+  if (v.name !== 'Grand Stage') {
+    room.pads = roomPads();
+    var raised = {add: function (k, geo, c, x, y, z, sx, sy, sz, o) { bag.add(k, geo, c, x, y + 0.56, z, sx, sy, sz, o); }};
+    room.pads.forEach(function (p) { drawPad(raised, p); });
+  }
   // the door: a passage, two posts, and a gate that sinks away once the room is clear
   bag.add('lit', G.box, '#05020c', 0, 2, -D - 1.4, 3.6, 4, 0.2);
   [-1.75, 1.75].forEach(function (x) { bag.add('lit', G.cyl, v.trim, x, 2, -D, 0.2, 4, 0.2); bag.add('glow', G.gem, '#ffffff', x, 4.25, -D + 0.1, 0.24); });
@@ -477,7 +459,8 @@ function buildRoom(v) {
   var arrow = add(g, new T.ConeGeometry(0.5, 1, 4), glow('#7bff6a'), 0, 3.2, -D + 0.9, 1); arrow.rotation.x = Math.PI; arrow.visible = false;
   var markGeo = new T.PlaneGeometry(3.2, 1.8), mark = add(g, markGeo, glow('#7bff6a', 0.25), 0, 0.03, -D + 1, 1); mark.rotation.x = -Math.PI / 2; mark.visible = false;
   room.owned.push(arrow.geometry, markGeo);
-  g.userData = {gate: gate, lock: lock, arrow: arrow, mark: mark, pads: room.pads, cool: room.cool, fireworks: room.fireworks, owned: room.owned,
+  room.owned.push(art.map);
+  g.userData = {gate: gate, lock: lock, arrow: arrow, mark: mark, pads: room.pads, fireworks: room.fireworks, owned: room.owned,
     tick: function (t) { CLOCK.value = t; for (var i = 0; i < room.ticks.length; i++) room.ticks[i](t); }};
   return g;
 }

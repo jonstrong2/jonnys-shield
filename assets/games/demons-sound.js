@@ -25,7 +25,9 @@ function hiss(at, len, vol, hz) {
 function sfx(name) {
   if (!audio()) return;
   var n = ac.currentTime;
-  if (name === 'sing') tone([12, 16, 19, 24][Math.random() * 4 | 0], n, 0.12, 'sine', 0.08);
+  if (name === 'alarm') { tone(16, n, 0.14, 'square', 0.09); tone(11, n + 0.16, 0.14, 'square', 0.09); }
+  else if (name === 'lava') { tone(-17, n, 0.9, 'sawtooth', 0.14, 2.5); hiss(n, 0.8, 0.2, 500); }
+  else if (name === 'sing') tone([12, 16, 19, 24][Math.random() * 4 | 0], n, 0.12, 'sine', 0.08);
   else if (name === 'slash') { hiss(n, 0.14, 0.13, 2200); tone([19, 21, 23][Math.random() * 3 | 0], n, 0.1, 'triangle', 0.05, 0.5); }
   else if (name === 'hit') { tone(-5, n, 0.1, 'square', 0.08, 0.4); hiss(n, 0.06, 0.14, 900); }
   else if (name === 'pop') { tone(7, n, 0.15, 'square', 0.07, 2.5); hiss(n, 0.1, 0.12, 3000); }
@@ -59,3 +61,34 @@ function music(song) {
     nextStep += beat; step++;
   }
 }
+
+// ---------- your own songs ----------
+// Anything in the songs folder is picked up when the app is built. Names starting "lava" are the
+// floor-is-lava alarm, names starting "boss" are for the boss, everything else plays in the rooms.
+var jukeEl = null, songName = '', songDecks = {};
+function songsFor(kind) {
+  return (window.TUNES || []).filter(function (n) { return kind === 'lava' ? /^lava/i.test(n) : kind === 'boss' ? /^boss/i.test(n) : !/^(lava|boss)/i.test(n); });
+}
+// starts one and gives back its name, or nothing if there is none of that kind
+function jukebox(kind) {
+  var list = songsFor(kind);
+  if (!list.length && kind === 'boss') { kind = 'room'; list = songsFor(kind); }
+  if (!list.length) return '';
+  var deck = songDecks[kind];
+  if (!deck || !deck.length) {
+    deck = songDecks[kind] = list.slice().sort(function () { return Math.random() - 0.5; });
+    if (deck.length > 1 && deck[0] === songName) deck.push(deck.shift());
+  }
+  songName = deck.shift();
+  if (!jukeEl) jukeEl = new Audio();
+  jukeEl.src = 'songs/' + encodeURIComponent(songName); jukeEl.loop = kind !== 'lava'; jukeEl.volume = kind === 'lava' ? 1 : 0.7;
+  songPlay();
+  return songName;
+}
+function songPlay() { var q = jukeEl.play(); if (q && q.catch) q.catch(function () {}); }
+function songHold(hold) {
+  if (!jukeEl || !songName) return;
+  if (hold) { if (!jukeEl.paused) jukeEl.pause(); } else if (jukeEl.paused && !jukeEl.ended) songPlay();
+}
+function songLength() { return jukeEl && isFinite(jukeEl.duration) ? jukeEl.duration : 0; }
+function songTime() { return jukeEl ? jukeEl.currentTime : 0; }

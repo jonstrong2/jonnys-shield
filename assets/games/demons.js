@@ -62,14 +62,14 @@ function startTour() {
 function roomNamed(n) { for (var i = 0; i < VENUES.length; i++) if (VENUES[i].name === n) return i; return -1; }
 // rooms come off a shuffled deck that is remembered, so every room gets a turn before any repeats
 function tourRooms() {
-  var lava = roomNamed('Floor is Lava'), stageAt = roomNamed('Grand Stage'), rooms = [];
-  var deck = (saved.deck || []).filter(function (n) { var i = roomNamed(n); return i >= 0 && i !== lava && i !== stageAt; });
-  while (rooms.length < STAGES - 2) {
-    if (!deck.length) deck = shuffle(VENUES.map(function (v) { return v.name; }).filter(function (n) { var i = roomNamed(n); return i !== lava && i !== stageAt && rooms.indexOf(i) < 0; }));
+  var stageAt = roomNamed('Grand Stage'), rooms = [];
+  var deck = (saved.deck || []).filter(function (n) { var i = roomNamed(n); return i >= 0 && i !== stageAt; });
+  while (rooms.length < STAGES - 1) {
+    if (!deck.length) deck = shuffle(VENUES.map(function (v) { return v.name; }).filter(function (n) { var i = roomNamed(n); return i !== stageAt && rooms.indexOf(i) < 0; }));
     rooms.push(roomNamed(deck.shift()));
   }
   saved.deck = deck; keep();
-  rooms.splice(1 + (Math.random() * rooms.length | 0), 0, lava);  // never the very first room
+  lavaStage = 1 + (Math.random() * (STAGES - 1) | 0);  // which room it is stays a secret
   rooms.push(stageAt);
   return rooms;
 }
@@ -83,11 +83,14 @@ function startStage() {
   scene.background = new T.Color(v.sky); scene.fog = new T.Fog(v.sky, v.fog[0], v.fog[1]);
   lights(scene, v.amb);
   freeRoom(venue); venue = buildRoom(v); scene.add(venue);
-  lava = venue.userData.pads ? {pads: venue.userData.pads, on: true, left: tour > 2 ? 35 : 45, said: {}} : null;
+  pads = venue.userData.pads || [];
+  // 'wait' until the alarm, 'count' for the scramble, 'hot' while the floor is lava, 'done' after
+  lava = {state: stage === lavaStage && stage < STAGES ? 'wait' : 'done', at: t + rand(8, 16), left: 10, said: 0, mesh: null};
+  jukebox(stage === STAGES ? 'boss' : 'room');
   players.forEach(function (p, i) {
     p.x = players.length > 1 ? (i ? 2 : -2) : 0; p.z = 4.5; p.face = Math.PI; p.dir = {x: 0, y: -1}; p.swing = null; p.combo = 0; p.yaw = Math.PI; p.vx = p.vz = 0; p.cool = 0; p.safe = 2; p.bubble = 0; p.spinAt = -9; p.spinReady = 0;
     p.hp = Math.max(p.hp, maxHearts(p) - 1); p.shield = !!p.gift.shield;
-    p.hop = null; p.lift = 0; p.edge = 0; if (lava) p.z = 5.6;
+    p.lift = 0;
     p.model = buildSinger(p.who, p.outfit); p.model.scale.setScalar(1.12); p.model.rotation.y = p.yaw; scene.add(p.model); makeTrail(p);
     p.mark = add(scene, RING, glow(SINGERS[p.who].main), 0, 0.05, 0, 0.8); p.mark.rotation.x = -Math.PI / 2;
     p.shieldMesh = add(scene, new T.IcosahedronGeometry(1, 1), glow('#bdf3ff', 0.18), 0, 1.7, 0, 1.6);
@@ -104,15 +107,9 @@ function startStage() {
     var kind = (tour - 1) % 3, hp = 70 * (players.length > 1 ? 1.6 : 1) * (1 + Math.min(tour - 1, 4) * 0.2);
     boss = {kind: kind, x: 0, z: -3.5, hp: hp, max: hp, r: 1.9, cool: 3, turn: 0, hit: 0, m: buildBoss(kind)};
     scene.add(boss.m); cheer(BOSSES[kind].name + '!', 'Uh oh! It is ' + BOSSES[kind].name + '! Sing together!');
-  } else if (lava) {
-    var ghosts = 2 + (players.length > 1 ? 1 : 0) + Math.min(tour - 1, 2);
-    for (var gh = 0; gh < ghosts; gh++) spawn('ghost', rand(-9, 9), rand(-6, -2), 3 + gh * 2.5);
-    var spots = shuffle(lava.pads.slice(2));
-    for (var lf = 0; lf < 4; lf++) { var pad = lf < 3 ? spots[lf] : lava.pads[1]; var lfan = {x: pad.x + rand(-0.6, 0.6), z: lf < 3 ? pad.z : -5.4, k: lf, freed: 0, m: buildFan(lf + stage)}; if (lf === 3) lfan.x = 3; scene.add(lfan.m); fans.push(lfan); }
-    cheer('THE FLOOR IS LAVA!', 'The floor is lava! Stay on top and save the fans!');
   } else {
     var n = 4 + stage + Math.min(tour - 1, 3) + (players.length > 1 ? 3 : 0), kinds = ['imp', 'hopper', 'puffer', 'ghost'].slice(0, Math.min(4, 1 + stage));
-    wave = {n: Math.ceil(n * 0.75), kinds: kinds};
+    wave = {left: 2, n: Math.ceil(n * 0.75), kinds: kinds};
     for (var i = 0; i < n; i++) spawn(i < kinds.length ? kinds[i] : kinds[Math.random() * kinds.length | 0], rand(-9.5, 9.5), rand(-6.5, 0), 1 + i * 0.35);
     var free = 2 + (Math.random() * 2 | 0);
     for (var f = 0; f < free; f++) { var fan = {x: rand(-9, 9), z: rand(-5.5, 5.5), k: f, freed: 0, m: buildFan(f + stage)}; scene.add(fan.m); fans.push(fan); }
@@ -244,7 +241,7 @@ function hurt(p) {
   if (p.hp <= 0) { p.bubble = players.length > 1 ? 7 : 3; cheer(SINGERS[p.who].name + ' is in a bubble!', players.length > 1 ? 'Help your friend! Pop the bubble!' : 'Bubble time!'); }
 }
 function unbubble(p, by) {
-  p.bubble = 0; p.hp = by ? maxHearts(p) : Math.ceil(maxHearts(p) / 2); p.safe = 2.5; if (lava && lava.on) toPad(p); burst(p.x, 1.5, p.z, '#bdf3ff', 24); sfx('free');
+  p.bubble = 0; p.hp = by ? maxHearts(p) : Math.ceil(maxHearts(p) / 2); p.safe = 2.5; if (lava.state === 'hot') toPad(p); burst(p.x, 1.5, p.z, '#bdf3ff', 24); sfx('free');
   if (by) cheer('Great rescue!');
 }
 function spin(p) {
@@ -265,58 +262,44 @@ function golden() {
 }
 
 // ---------- the floor is lava ----------
-var lava = null;
+var lava = {state: 'done'}, pads = [], lavaStage = 0, PAD_TOP = 0.55;
 function padAt(x, z, grow) {
-  for (var i = 0; i < lava.pads.length; i++) { var q = lava.pads[i]; if (Math.abs(x - q.x) <= q.w / 2 + grow && Math.abs(z - q.z) <= q.d / 2 + grow) return q; }
+  for (var i = 0; i < pads.length; i++) { var q = pads[i]; if (Math.abs(x - q.x) <= q.w / 2 + grow && Math.abs(z - q.z) <= q.d / 2 + grow) return q; }
   return null;
 }
-function startHop(p, x, z, high, dur) { p.hop = {x0: p.x, z0: p.z, x: x, z: z, k: 0, high: high, dur: dur}; }
-function hopStep(p, dt) {
-  var h = p.hop; h.k = Math.min(1, h.k + dt / h.dur);
-  p.x = h.x0 + (h.x - h.x0) * h.k; p.z = h.z0 + (h.z - h.z0) * h.k; p.lift = Math.sin(h.k * Math.PI) * h.high;
-  if (h.k >= 1) { p.hop = null; p.lift = 0; }
-}
-function lavaMove(p, x, y, speed, dt) {
-  if (!x && !y) { p.edge = 0; return; }
-  var nx = clamp(p.x + x * speed * dt, -HALF_W, HALF_W), nz = clamp(p.z + y * speed * dt, -HALF_D - 1.2, HALF_D);
-  if (nz < -HALF_D && !(doorOpen && Math.abs(nx) < 1.6)) nz = -HALF_D;
-  var here = padAt(p.x, p.z, 0.3);
-  if (padAt(nx, nz, 0.2)) { p.x = nx; p.z = nz; p.edge = 0; return; }
-  // at an edge: look ahead, and a little to each side, for somewhere to land
-  var aim = Math.atan2(x, y), turns = [0, 0.35, -0.35, 0.7, -0.7];
-  for (var i = 0; i < turns.length; i++) for (var far = 0.4; far <= 3.2; far += 0.2) {
-    var lx = p.x + Math.sin(aim + turns[i]) * far, lz = p.z + Math.cos(aim + turns[i]) * far, pad = padAt(lx, lz, 0);
-    if (pad && pad !== here) {
-      startHop(p, clamp(lx, pad.x - pad.w / 2 + 0.6, pad.x + pad.w / 2 - 0.6), clamp(lz, pad.z - pad.d / 2 + 0.6, pad.z + pad.d / 2 - 0.6), 1.5, 0.32); p.edge = 0; sfx('move'); return;
-    }
-  }
-  // pushing at a slant slides along the edge
-  if (Math.abs(x) > 0.3 && Math.abs(y) > 0.3) {
-    if (padAt(nx, p.z, 0.25)) { p.x = nx; return; }
-    if (padAt(p.x, nz, 0.25)) { p.z = nz; return; }
-  }
-  // Easy Step can never fall in. Free Step can, after leaning over the edge for a moment, and bounces straight back.
-  if (!p.easy) { p.edge += dt; if (p.edge > 0.35) { p.edge = 0; hurt(p); sfx('ouch'); burst(nx, 0.1, nz, '#ff8a1c', 12); startHop(p, p.x, p.z, 2.6, 0.7); } }
-}
+function liftAt(x, z) { return padAt(x, z, 0.2) ? PAD_TOP : 0; }
 function toPad(p) {
   var best = null, far = 1e9;
-  lava.pads.forEach(function (q) { var x = clamp(p.x, q.x - q.w / 2 + 0.6, q.x + q.w / 2 - 0.6), z = clamp(p.z, q.z - q.d / 2 + 0.6, q.z + q.d / 2 - 0.6), l = Math.hypot(x - p.x, z - p.z); if (l < far) { far = l; best = {x: x, z: z}; } });
-  if (far > 0.05) { p.x = best.x; p.z = best.z; }
+  pads.forEach(function (q) { var x = clamp(p.x, q.x - q.w / 2 + 0.5, q.x + q.w / 2 - 0.5), z = clamp(p.z, q.z - q.d / 2 + 0.5, q.z + q.d / 2 - 0.5), l = Math.hypot(x - p.x, z - p.z); if (l < far) { far = l; best = {x: x, z: z}; } });
+  if (best) { p.x = best.x; p.z = best.z; }
 }
-function lavaClock(dt) {
-  if (cleared) return;
-  if (t - screenAt > 3) lava.left -= dt;
-  var s = Math.ceil(lava.left);
-  if ((s === 20 || s === 10) && !lava.said[s]) { lava.said[s] = 1; say(s + ' seconds!'); }
-  if (s <= 5 && s > 0 && !lava.said[s]) { lava.said[s] = 1; say(String(s)); sfx('move'); }
-  // the room ends when every fan is safe, or when the clock runs out; either way it is a win
-  if (lava.left <= 0 || fans.every(function (f) { return f.freed; })) {
-    demons.forEach(function (d) { burst(d.x, 1, d.z, null, 8); scene.remove(d.m); }); demons = [];
-    shots.forEach(function (q) { if (q.foe) q.life = 0; });
-    lava.on = false; venue.userData.cool();
-    players.forEach(function (p) { p.hop = null; p.lift = 0; });
-    cleared = t; fans.forEach(function (f) { if (!f.freed) freeFan(f); }); cheer('The lava froze!', 'Hooray! The lava froze!'); sfx('gift');
+function lavaAlarm() {
+  lava.state = 'count'; lava.left = 10; lava.said = 99;
+  lava.song = jukebox('lava');
+  // a song with its own countdown (its name has "count" in it) runs its full length and nobody talks over it
+  lava.counted = !!lava.song && /count/i.test(lava.song);
+  if (!lava.song) say('Uh oh!');
+}
+function lavaStep(dt) {
+  if (lava.state === 'wait') { if (t >= lava.at) lavaAlarm(); return; }
+  if (lava.state === 'count') {
+    var len = lava.counted ? songLength() : 0;
+    if (len) lava.left = len - songTime(); else lava.left -= dt;
+    var n = Math.ceil(lava.left);
+    if (n >= 1 && n <= 10 && n < lava.said) { lava.said = n; if (!lava.counted) say(String(n)); if (!lava.song) sfx('alarm'); }
+    if (lava.left <= 0) lavaFlip();
+  } else if (lava.state === 'hot') {
+    lava.left -= dt;
+    if (lava.left <= 0) { lava.state = 'done'; scene.remove(lava.mesh); cheer('Phew! All clear!'); sfx('gift'); jukebox('room'); }
   }
+}
+function lavaFlip() {
+  lava.state = 'hot'; lava.left = 7; sfx('lava'); cheer('THE FLOOR IS LAVA!', 'The floor is lava!');
+  lava.mesh = lavaSheet(); scene.add(lava.mesh);
+  shots.forEach(function (q) { if (q.foe) q.life = 0; });
+  players.forEach(function (p) {
+    if (p.bubble <= 0 && !padAt(p.x, p.z, 0.35)) { p.bubble = players.length > 1 ? 7 : 3; p.swing = null; burst(p.x, 0.3, p.z, '#ff8a1c', 20); sfx('ouch'); }
+  });
 }
 
 // ---------- each frame ----------
@@ -335,15 +318,20 @@ function movePlayer(p, dt) {
   } else { var l = Math.hypot(x, y); if (l < 0.18) x = y = 0; else if (l > 1) { x /= l; y /= l; } }
   var speed = (p.easy ? 6 : 7.5) * (1 + (p.gift.fast || 0) * 0.14);
   if (p.swing) speed *= 0.4;
-  if (p.hop) { p.moving = false; hopStep(p, dt); return; }
   if (x || y) { var n = Math.hypot(x, y); p.dir = {x: x / n, y: y / n}; if (!p.swing) p.face = Math.atan2(x, y); }
-  if (lava && lava.on) { lavaMove(p, x, y, speed, dt); p.moving = !!(x || y); return; }
+  var on = lava.state === 'hot' && padAt(p.x, p.z, 0.35);
+  if (on) {
+    var nx = p.x + x * speed * dt, nz = p.z + y * speed * dt;
+    if (Math.abs(nx - on.x) <= on.w / 2 + 0.3) p.x = nx;
+    if (Math.abs(nz - on.z) <= on.d / 2 + 0.3) p.z = nz;
+    p.moving = !!(x || y); return;
+  }
   p.x = clamp(p.x + x * speed * dt, -HALF_W, HALF_W); p.z = clamp(p.z + y * speed * dt, doorOpen && Math.abs(p.x) < 1.6 ? -HALF_D - 1.2 : -HALF_D, HALF_D);
   p.moving = !!(x || y);
 }
 function update(dt) {
   players.forEach(function (p, idx) {
-    p.safe -= dt; p.cool -= dt; if (p.bubble > 0) { p.swing = null; p.hop = null; p.lift = 0; }
+    p.safe -= dt; p.cool -= dt; if (p.bubble > 0) p.swing = null;
     if (p.bubble > 0) {
       p.bubble -= dt;
       var friend = players[1 - idx];
@@ -353,7 +341,7 @@ function update(dt) {
         if (friend.bubble <= 0 && Math.hypot(friend.x - p.x, friend.z - p.z) < 2) unbubble(p, friend);
         else if (friend.bubble > 0) p.bubble = Math.min(p.bubble, 2);
       }
-      if (p.bubble <= 0 && p.hp <= 0) unbubble(p);
+      if (p.bubble <= 0) { if (p.hp <= 0) unbubble(p); else if (lava.state === 'hot') toPad(p); }
       return;
     }
     movePlayer(p, dt);
@@ -377,6 +365,7 @@ function update(dt) {
     var p = null, best = 1e9;
     players.forEach(function (q) { if (q.bubble <= 0) { var l = Math.hypot(q.x - d.x, q.z - d.z); if (l < best) { best = l; p = q; } } });
     d.y = 0;
+    if (lava.state === 'hot') return;
     if (p) {
       var dx = (p.x - d.x) / (best || 1), dz = (p.z - d.z) / (best || 1), sp = 1.7 + Math.min(tour - 1, 4) * 0.15, easyOnly = players.every(function (q) { return q.easy; });
       if (easyOnly) sp *= 0.75;
@@ -420,11 +409,12 @@ function update(dt) {
   shots = shots.filter(function (s) { if (s.life > 0) return true; scene.remove(s.m); return false; });
   if (wave && demons.length <= 1) {
     for (var i = 0; i < wave.n; i++) spawn(wave.kinds[Math.random() * wave.kinds.length | 0], rand(-9.5, 9.5), rand(-6.5, -2), 0.6 + i * 0.3);
-    wave = null; cheer('Here come more!');
+    if (--wave.left <= 0) wave = null; cheer('Here come more!');
   }
   // the room stays locked until every demon is gone; then a present, the gate sinks, and whoever gets there first takes both
-  if (lava) lavaClock(dt);
-  if ((!boss && !demons.length && !wave && !lava) || cleared) {
+  lavaStep(dt);
+  if (!boss && !demons.length && !wave && lava.state === 'wait') lavaAlarm();
+  if (!boss && !demons.length && !wave && lava.state === 'done') {
     if (!cleared) { cleared = t; fans.forEach(function (f) { if (!f.freed) freeFan(f); }); cheer(stage === STAGES ? 'YOU SAVED THE SHOW!' : 'Room clear!'); sfx('gift'); }
     else if (!doorOpen && t - cleared > TALK) { if (stage === STAGES) win(); else offerGifts(); }
   }
@@ -497,7 +487,7 @@ function addLate(id) {
   p.input = inputs[id]; p.who = (taken + 1) % 3; p.gift = JSON.parse(JSON.stringify(players[0].gift)); p.hp = maxHearts(p);
   startStage();
 }
-function quit() { if (window.TV && TV.quit) TV.quit(); else { paused = false; screen = 'title'; } }
+function quit() { songHold(true); if (window.TV && TV.quit) TV.quit(); else { paused = false; screen = 'title'; } }
 
 // called by the Shield app and by phones
 function input(id, k, v) {
@@ -518,7 +508,7 @@ function leave(id) {
   } else { p.input = padInput(); if (screen === 'play') paused = true; }
 }
 function back() { if (paused) { paused = false; return 'stay'; } if (screen === 'play' || screen === 'gift') { paused = true; pausePick = 0; return 'stay'; } return 'stay'; }
-function freeze() { if (screen === 'play') paused = true; if (ac) ac.suspend(); }
+function freeze() { if (screen === 'play') paused = true; songHold(true); if (ac) ac.suspend(); }
 function thaw() { if (ac) ac.resume(); }
 function invite(src) { inviteImage = new Image(); inviteImage.src = src; }
 
@@ -614,18 +604,19 @@ function trail(p, dt, run) {
 function animate(dt) {
   players.forEach(function (p) {
     var m = p.model, b = p.bubble > 0, run = p.moving && !b && !p.swing;
-    var lift = b ? 0.7 + Math.sin(t * 3) * 0.2 : p.lift || 0;
+    p.lift += (liftAt(p.x, p.z) - p.lift) * Math.min(1, dt * 18);
+    var lift = b ? 0.7 + Math.sin(t * 3) * 0.2 : p.lift;
     m.position.set(p.x, lift, p.z);
     var d = Math.atan2(Math.sin(p.face - p.yaw), Math.cos(p.face - p.yaw)); p.yaw += d * Math.min(1, dt * (p.swing ? 40 : 14)); m.rotation.y = p.yaw;
     pose(p, run, p.swing ? (t - p.swing.at) / p.swing.dur : 0);
     trail(p, dt, run);
     m.visible = b || p.safe <= 0 || !!p.swing || (t * 14 | 0) % 2 === 0;
-    p.mark.position.set(p.x, 0.06, p.z); p.mark.visible = !p.hop;
+    p.mark.position.set(p.x, 0.06 + p.lift, p.z);
     p.shieldMesh.visible = p.shield && !b; p.shieldMesh.position.set(p.x, 1.7, p.z); p.shieldMesh.rotation.y = t;
     p.bubbleMesh.visible = b; p.bubbleMesh.position.set(p.x, 1.8 + lift, p.z); p.bubbleMesh.rotation.y = t * 0.7;
   });
   demons.forEach(function (d) {
-    d.m.position.set(d.x, d.y, d.z);
+    d.m.position.set(d.x, lava.state === 'hot' ? -0.5 : d.y + liftAt(d.x, d.z), d.z);
     var u = d.m.userData, hurtNow = t - d.hit < 0.15, w = Math.sin(t * 9 + d.seed);
     u.body.scale.set(hurtNow ? 1.2 : 1, hurtNow ? 0.82 : 1, hurtNow ? 1.2 : 1);
     if (u.legs) { u.legs[0].rotation.x = w * 0.7; u.legs[1].rotation.x = -w * 0.7; u.arms[0].rotation.x = -0.7 - w * 0.5; u.arms[1].rotation.x = -0.7 + w * 0.5; u.head.rotation.z = w * 0.08; }
@@ -637,7 +628,7 @@ function animate(dt) {
     boss.m.position.set(boss.x, Math.abs(w) * 0.2, boss.z); u.body.scale.setScalar(hit); u.body.rotation.z = w * 0.04;
     u.arms[0].rotation.x = -0.5 - Math.sin(t * 6) * 0.7; u.arms[1].rotation.x = -0.5 + Math.sin(t * 6) * 0.7; u.legs[0].rotation.x = w * 0.25; u.legs[1].rotation.x = -w * 0.25;
   }
-  fans.forEach(function (f) { f.m.position.set(f.x, f.freed ? Math.abs(Math.sin((t - f.freed) * 7)) * 0.6 : 0.3 + Math.sin(t * 2 + f.k) * 0.2, f.z); });
+  fans.forEach(function (f) { f.m.position.set(f.x, liftAt(f.x, f.z) + (f.freed ? Math.abs(Math.sin((t - f.freed) * 7)) * 0.6 : 0.3 + Math.sin(t * 2 + f.k) * 0.2), f.z); });
   var r = venue.userData;
   r.tick(t);
   if (cleared && r.fireworks && t >= nextPop) { nextPop = t + 0.35; burst(rand(-14, 14), rand(3, 6), rand(-14, -9), NEON[Math.random() * NEON.length | 0], 12); }
@@ -695,12 +686,13 @@ function draw() {
     if (meter > 0.06) box(W / 2 - 196, 24, 392 * meter, 22, meter >= 1 ? ['#ffd23f', '#fff3a0'][(t * 6 | 0) % 2] : '#ffb000');
     text(meter >= 1 ? 'PRESS B!' : '♫', W / 2, 72, 28, '#ffd23f');
     if (boss) { box(340, 660, 600, 30, '#1a0b3b', '#fff'); if (boss.hp / boss.max > 0.04) box(344, 664, 592 * boss.hp / boss.max, 22, '#ff4fa3'); text(BOSSES[boss.kind].name, W / 2, 638, 28); }
-    if (lava && lava.on && screen === 'play') {
-      var left = Math.max(0, Math.ceil(lava.left)), hot = left <= 10, r0 = 46 + (hot ? Math.sin(t * 12) * 5 : 0);
+    if (lava.state === 'count' && screen === 'play' && lava.left <= 10) {
+      var left = Math.max(1, Math.ceil(lava.left)), r0 = 62 + Math.sin(t * 12) * 7;
+      if (left <= 3) { c.fillStyle = 'rgba(224,48,60,' + (0.1 + 0.1 * Math.abs(Math.sin(t * 8))) + ')'; c.fillRect(0, 0, W, H); }
       c.beginPath();
-      for (var sp = 0; sp < 32; sp++) { var ang = sp / 32 * Math.PI * 2 + t, rr = sp % 2 ? r0 : r0 + 18; c.lineTo(W - 100 + Math.cos(ang) * rr, 190 + Math.sin(ang) * rr); }
-      c.closePath(); c.fillStyle = hot ? '#e0303c' : '#ff8a1c'; c.fill(); c.lineWidth = 6; c.strokeStyle = '#1a0b3b'; c.stroke();
-      text(String(left), W - 100, 192, 46);
+      for (var sp = 0; sp < 32; sp++) { var ang = sp / 32 * Math.PI * 2 + t, rr = sp % 2 ? r0 : r0 + 24; c.lineTo(W - 120 + Math.cos(ang) * rr, 220 + Math.sin(ang) * rr); }
+      c.closePath(); c.fillStyle = left <= 3 ? '#e0303c' : '#ff8a1c'; c.fill(); c.lineWidth = 7; c.strokeStyle = '#1a0b3b'; c.stroke();
+      text(String(left), W - 120, 223, 70);
     }
     if (banner && t - banner.at < 2.4 && screen === 'play') text(banner.text, W / 2, 140, 52, '#ffd23f');
     if (t - chorusAt < 1) { c.fillStyle = 'rgba(255,214,63,' + (1 - (t - chorusAt)) * 0.45 + ')'; c.fillRect(0, 0, W, H); }
@@ -762,11 +754,13 @@ var last = 0;
 function frame(now) {
   var dt = Math.min(0.05, (now - last) / 1000 || 0.016); last = now;
   pollPads();
+  songHold(paused);
   if (!paused) {
     t += dt;
     if (screen === 'go' && t - screenAt > 0.8) { tour = 1; startTour(); }
     if (screen === 'play') update(dt);
-    music(screen === 'play' ? (boss ? 3 : lava ? 2 : venueAt % 3) : 0);
+    if (screen === 'title' && !songName) jukebox('room');
+    if (!songName) music(screen === 'play' ? (boss ? 3 : venueAt % 3) : 0);
   }
   var menu = screen === 'title' || screen === 'pick' || screen === 'go';
   if (!menu && !paused) animate(dt);
