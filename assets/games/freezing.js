@@ -1,53 +1,51 @@
 // Freezing: Queen Elsie's quest (one or two players) and the four-lane Reindeer Run.
 var W = 1280, H = 720, GRAV = 32, JUMP = 15, SPEED = 7.2;
-var view = document.getElementById('gl'), hud = document.getElementById('hud'), c = hud.getContext('2d'); hud.width = W; hud.height = H;
-var renderer = new T.WebGLRenderer({canvas: view, antialias: true, powerPreference: 'high-performance'});
-renderer.setPixelRatio(1); renderer.setSize(960, 540, false); view.style.imageRendering = 'pixelated';
+var view = document.getElementById('gl'), bgc = document.getElementById('bg'), bx = bgc.getContext('2d'), hud = document.getElementById('hud'), c = hud.getContext('2d'); hud.width = W; hud.height = H;
+var renderer = new T.WebGLRenderer({canvas: view, antialias: true, alpha: true, powerPreference: 'high-performance'});
+renderer.setPixelRatio(1); renderer.setSize(W, H, false);
 var camera = new T.PerspectiveCamera(38, W / H, 0.5, 220);
 
-var t = 0, screen = 'title', screenAt = 0, paused = false, row = 0, mode = 0, pick = 0, inputs = {}, players = [], scene, back3d, banner = null, fadeAt = -9, inviteImage = null;
+var t = 0, screen = 'title', screenAt = 0, paused = false, row = 0, mode = 0, pick = 0, inputs = {}, blast = null, players = [], scene, back3d, banner = null, fadeAt = -9, inviteImage = null;
 var L, th, level = 0, foes = [], shots = [], bits = [], boss = null, run = null, olive = null, cage = null, doneAt = 0, anim = [], showActors = [];
 var saved = {unlocked: 1, best: 0};
 try { saved = JSON.parse(localStorage.getItem('freezing-save')) || saved; } catch (e) {}
 function keep() { try { localStorage.setItem('freezing-save', JSON.stringify(saved)); } catch (e) {} }
-function say(s) { if (window.TV) TV.say(s); else if (window.speechSynthesis) { speechSynthesis.cancel(); speechSynthesis.speak(new SpeechSynthesisUtterance(s)); } }
 function cheer(s, spoken) { banner = {text: s, at: t}; if (spoken !== '') say(spoken || s); }
 function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
-
-// ---------- sound: original tunes made on the spot ----------
-var ac, nextNote = 0, beat = 0;
-function tone(n, delay, len, type, vol, slide) {
-  try {
-    ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume();
-    var o = ac.createOscillator(), g = ac.createGain(), s = ac.currentTime + (delay || 0), f = 262 * Math.pow(2, n / 12);
-    o.type = type || 'sine'; o.frequency.setValueAtTime(f, s); if (slide) o.frequency.exponentialRampToValueAtTime(f * slide, s + len);
-    g.gain.setValueAtTime(vol || 0.12, s); g.gain.exponentialRampToValueAtTime(0.001, s + len); o.connect(g); g.connect(ac.destination); o.start(s); o.stop(s + len);
-  } catch (e) {}
-}
-function jingle(ns) { ns.forEach(function (n, i) { tone(n, i * 0.09, 0.4, 'triangle', 0.14); }); }
-var TUNES = [[9, 12, 16, 12, 17, 16, 12, 11, 9, 12, 16, 21, 19, 16, 17, 16], [12, 16, 19, 24, 23, 19, 16, 19, 17, 21, 24, 21, 19, 16, 14, 12], [16, 21, 23, 24, 23, 19, 16, 12, 14, 19, 21, 23, 21, 16, 14, 12], [19, 24, 28, 24, 26, 23, 19, 23, 21, 24, 28, 24, 26, 19, 23, 21], [4, 7, 11, 7, 10, 7, 4, 3, 4, 7, 11, 16, 15, 11, 10, 7], [0, 3, 7, 12, 11, 7, 3, 7, 1, 5, 8, 13, 12, 8, 5, 1]];
-function music() {
-  if (paused || !ac || t < nextNote) return;
-  var playing = screen === 'play' || screen === 'run', k = playing && th ? THEMES.indexOf(th) : 1, song = TUNES[k];
-  var fast = screen === 'run' || (boss && boss.awake);
-  nextNote = t + (fast ? 0.17 : 0.3);
-  var n = song[beat % 16];
-  tone(n, 0, 0.5, 'sine', 0.05); tone(n + 12, 0, 0.25, 'triangle', 0.018);
-  if (beat % 2 === 0) tone(song[(beat / 8 | 0) * 4 % 16] - 24, 0, 0.5, 'triangle', 0.08);
-  if (fast && beat % 2 === 0) tone(-24, 0, 0.12, 'sine', 0.22, 0.4);
-  beat++;
-}
 
 // ---------- making a scene ----------
 var LIN = !!T.SRGBColorSpace;
 function newScene(theme) {
   th = theme; scene = new T.Scene(); bits = []; shots = []; anim = [];
-  var k = LIN ? 1.45 : 0.5;
-  scene.add(new T.HemisphereLight(theme.amb, theme.id === 'fire' ? '#8a2a14' : '#4a4a80', k));
-  var sun = new T.DirectionalLight(theme.id === 'fire' ? '#ffb070' : '#ffffff', k * 0.85); sun.position.set(-5, 9, 10); scene.add(sun);
-  var rim = new T.DirectionalLight(theme.id === 'fire' ? '#ff5a14' : '#6ac8ff', k * 0.4); rim.position.set(8, 3, -6); scene.add(rim);
-  back3d = buildBackdrop(scene, theme);
+  var k = LIN ? 1.7 : 0.62;
+  var fire = theme.id === 'fire', warm = fire || theme.id === 'forest' || theme.id === 'castle';
+  scene.add(new T.HemisphereLight(warm ? '#ffe0d0' : '#c8d4ff', fire ? '#6a1a0a' : '#3a2a50', k * 0.72));
+  var sun = new T.DirectionalLight(warm ? '#ffd0a0' : '#dce8ff', k * 0.55); sun.position.set(3, 7, 9); scene.add(sun);
+  var rim = new T.DirectionalLight(fire ? '#ff5a14' : theme.id === 'forest' ? '#ffb070' : '#5a9cff', k * 0.95); rim.position.set(-7, 3, -4); scene.add(rim);
+  back3d = buildBackdrop(scene, theme); scene.fog = new T.Fog(theme.fog, 42, 100);
 }
+// the painted layers, sliding past at their own speeds. Alternate copies are mirrored so there is no seam.
+function layers(id, o) {
+  var list = Paint.land(id), scale = o.scale || 1;
+  bx.setTransform(1, 0, 0, 1, 0, 0); bx.fillStyle = o.fill || '#04061a'; bx.fillRect(0, 0, W, H);
+  list.forEach(function (l) {
+    var s = l.still ? 1 : scale, w = W * s, h = H * s;
+    bx.globalCompositeOperation = l.add ? 'lighter' : 'source-over';
+    bx.globalAlpha = l.pulse ? 1 - l.pulse + Math.sin(t * 1.3) * l.pulse : 1;
+    if (l.still) { bx.drawImage(l.c, 0, 0); return; }
+    var off = (o.x || 0) * l.f + (l.sway ? Math.sin(t * 0.25) * 60 + t * 6 : 0), y = (o.y || 0) + (o.rise || 0) * l.f;
+    var i = Math.floor(off / w);
+    for (var px = i * w - off; px < W; px += w, i++) {
+      if (i & 1) { bx.setTransform(-1, 0, 0, 1, px + w, y); bx.drawImage(l.c, 0, 0, w, h); bx.setTransform(1, 0, 0, 1, 0, 0); }
+      else bx.drawImage(l.c, px, y, w + 1, h);
+    }
+  });
+  bx.globalAlpha = 1; bx.globalCompositeOperation = 'source-over';
+  if (id === 'village' && o.water !== false) for (var k = 0; k < 40; k++) { var a = Math.sin(t * 2 + k * 2.4); if (a > 0) { bx.fillStyle = 'rgba(190,220,255,' + a * 0.45 + ')'; bx.fillRect((k * 331 + t * 9) % W, 470 + (k * 47 % 150), 14 + k % 22, 2); } }
+}
+function pic(canvas) { var x = new T.CanvasTexture(canvas); x.anisotropy = 4; return x; }
+var PICS = {};
+function cutout(key, make) { return PICS[key] || (PICS[key] = new T.MeshBasicMaterial({map: pic(make()), transparent: true, alphaTest: 0.04, depthWrite: false})); }
 function gather() { anim = []; scene.traverse(function (o) { if (o.userData.flame !== undefined) anim.push(o); }); }
 function burst(x, y, z, color, n) {
   for (var i = 0; i < n && bits.length < 130; i++) {
@@ -57,6 +55,7 @@ function burst(x, y, z, color, n) {
 }
 // a monster is swallowed by a block of ice, then shatters
 function freezeFoe(f) {
+  talk(['Frozen solid!', 'Brr! Got one!', 'Nice shot!', 'Ice to meet you!', 'Chill out!', 'Smashing!'][Math.random() * 6 | 0]);
   f.dead = t; f.ice = add(scene, BOX, new T.MeshLambertMaterial({color: '#bff4ff', transparent: true, opacity: 0.55, emissive: '#1a5a7a'}), f.x, f.y + f.h / 2, f.z || 0, f.r * 2.3, f.h, f.r * 2.2); f.ice.rotation.y = 0.5;
   tone(24, 0, 0.3, 'triangle', 0.12); tone(31, 0.06, 0.3, 'sine', 0.1);
 }
@@ -89,7 +88,7 @@ function pose(m, o) {
 }
 
 // ---------- the quest ----------
-var HEROES = [{name: 'Queen Elsie', build: buildQueen, color: '#5fe8ff'}, {name: 'Annika', build: buildSister, color: '#ff6a7a'}];
+var HEROES = [{name: 'Queen Elsie', build: buildQueen, color: '#5fe8ff'}, {name: 'Eleanor', build: buildSister, color: '#ff6a7a'}];
 function playerOf(id) { for (var i = 0; i < players.length; i++) if (players[i].id === id) return players[i]; return null; }
 function join(id) {
   if (playerOf(id) || players.length >= 2) return false;
@@ -103,31 +102,23 @@ function spawn(p, x, y) {
   p.mark = add(scene, RING, glow(HEROES[p.who].color, 0.7), x, y + 0.04, 0, 0.55); p.mark.rotation.x = -Math.PI / 2;
 }
 function startLevel(n) {
-  level = n; newScene(THEMES[n]); L = makeLevel(n); screen = 'play'; screenAt = fadeAt = t; paused = false; boss = null; olive = cage = null; foes = [];
-  var top = tmat(surfTex(th.top)), side = tmat(surfTex(th.side));
-  function slab(x0, x1, y, thick, depth) {
-    var len = x1 - x0, geo = new T.BoxGeometry(len, thick, depth), uv = geo.attributes.uv, dims = [[depth, thick], [depth, thick], [len, depth], [len, depth], [len, thick], [len, thick]];
-    for (var f = 0; f < 6; f++) for (var v = 0; v < 4; v++) { var i = f * 4 + v; uv.setXY(i, uv.getX(i) * dims[f][0] / 3, uv.getY(i) * (f === 2 ? 1 : dims[f][1] / 3)); }
-    [top, side].forEach(function (m) { m.map.wrapS = m.map.wrapT = T.RepeatWrapping; });
-    add(scene, geo, side, (x0 + x1) / 2, y - thick / 2 - 0.16, 0, 1);
-    var cap = add(scene, new T.BoxGeometry(len + 0.3, 0.2, depth + 0.3), top, (x0 + x1) / 2, y - 0.1, 0, 1), cu = cap.geometry.attributes.uv;
+  level = n; blast = null; PICS = {}; Paint.land(THEMES[n].id); newScene(THEMES[n]); L = makeLevel(n); screen = 'play'; screenAt = fadeAt = t; paused = false; boss = null; olive = cage = null; foes = [];
+  var top = tmat(surfTex(th.top), {color: '#8a94b0'});
+  var body = mat({castle: '#1c0a06', village: '#1a2038', peaks: '#1a2038', cave: '#0a2a44', forest: '#1c0c16', fire: '#140606'}[th.id]);
+  var faces = [244, 54].map(function (h) { var x = pic(Paint.ledge(th.id, h)); x.wrapS = T.MirroredRepeatWrapping; return new T.MeshBasicMaterial({map: x, transparent: true, alphaTest: 0.05}); });
+  function slab(x0, x1, y, thick, depth, thin) {
+    var len = x1 - x0, mid = (x0 + x1) / 2, hh = thin ? 1.5 : 3;
+    add(scene, BOX, body, mid, y - thick / 2 - 0.16, 0, len - 0.1, thick, depth);
+    var cap = add(scene, new T.BoxGeometry(len, 0.16, depth), top, mid, y - 0.09, 0, 1), cu = cap.geometry.attributes.uv;
+    top.map.wrapS = top.map.wrapT = T.RepeatWrapping;
     for (var k = 8; k < 12; k++) cu.setX(k, cu.getX(k) * len / 3);
+    var geo = new T.PlaneGeometry(len + 0.2, hh), uv = geo.attributes.uv;
+    for (var v = 0; v < uv.count; v++) uv.setX(v, uv.getX(v) * len / 6);
+    add(scene, geo, faces[thin ? 1 : 0], mid, y + 0.14 - hh / 2, depth / 2 + 0.04, 1);
   }
   L.ground.forEach(function (g) { slab(g.x0, g.x1, g.y, g.y + 7, 3.2); });
-  L.ledges.forEach(function (g) { slab(g.x0, g.x1, g.y, 0.55, 2.2); if (n === 3) for (var x = g.x0 + 0.5; x < g.x1; x += 0.8) add(scene, CONE, glow('#bff4ff', 0.8), x, g.y - 1, 0.6, 0.16, 0.7, 0.16).rotation.x = Math.PI; });
-  var r = rng(900 + n), end = L.end + 24;
-  if (n === 0) {
-    var wt = castleWall(); wt.wrapS = T.RepeatWrapping;
-    var wall = new T.MeshLambertMaterial({map: wt, emissive: '#ffffff', emissiveMap: wt, emissiveIntensity: 0.04, color: '#b4b4c0'});
-    for (var wx = -16; wx < end; wx += 10) { add(scene, new T.PlaneGeometry(10, 11), wall, wx + 5, 4, -4.5, 1); flame(scene, wx + 9.9, 5.2, -3.8, 1.5); add(scene, BOX, '#2a1a12', wx + 9.9, 4.6, -4.1, 0.2, 0.8, 0.3); flame(scene, wx + 9.9, 0, -20, 0.01); }
-  } else {
-    // a second, lower floor behind for the scenery to stand on
-    var behind = tmat(surfTex(n === 5 ? 'lava' : th.top), {color: n === 5 ? '#ffffff' : '#8890b0'});
-    behind.map = behind.map.clone(); behind.map.needsUpdate = true; behind.map.wrapS = behind.map.wrapT = T.RepeatWrapping; behind.map.repeat.set((end + 40) / 6, 4);
-    if (n === 5) { behind.emissive = new T.Color('#ff5a14'); behind.emissiveIntensity = 0.25; }
-    add(scene, new T.PlaneGeometry(end + 40, 24), behind, end / 2, -2.5, -13, 1).rotation.x = -Math.PI / 2;
-  }
-  for (var px = -4; px < end; px += n === 0 ? 10 : 5 + r() * 4) { var pr = buildProp(th, r); pr.position.set(px + (n === 0 ? 4.7 : 0), n === 0 ? -1 : -2.5, n === 0 ? -3.6 : -5.5 - r() * 7); scene.add(pr); }
+  L.ledges.forEach(function (g) { slab(g.x0, g.x1, g.y, 0.4, 2.2, true); });
+  if (th.id === 'village') L.ground.forEach(function (g) { var x = g.x0 + 2.5; if (x < L.end) add(scene, new T.PlaneGeometry(2.6, 3.9), cutout('lamp', Paint.lampPost), x, g.y + 1.93, -1.5, 1); });
   L.flakes.forEach(function (f) { f.m = add(scene, new T.OctahedronGeometry(1), glow('#c8fbff'), f.x, f.y, 0, 0.22, 0.32, 0.1); add(f.m, new T.OctahedronGeometry(1), glow('#ffffff'), 0, 0, 0, 1.5, 0.25, 0.5); });
   L.foes.forEach(function (d) { var f = makeFoe(d.kind); f.x = f.home = d.x; f.y = d.y; f.x0 = d.x0; f.x1 = d.x1; f.dir = -1; f.g.position.set(f.x, f.y, 0); scene.add(f.g); foes.push(f); });
   if (n === 5) {
@@ -169,7 +160,7 @@ function enemyShot(x, y, vx, vy, grav, r, kind) {
 }
 function hurt(p, from) {
   if (p.safe > 0 || p.bubble) return;
-  p.hearts--; p.safe = 1.8; p.vy = 7; p.knock = (p.x < from ? -1 : 1) * 7; tone(3, 0, 0.3, 'triangle', 0.16, 0.5);
+  talk(['Ouch!', 'Watch out!', 'You are okay!', 'Shake it off!'][Math.random() * 4 | 0]); p.hearts--; p.safe = 1.8; p.vy = 7; p.knock = (p.x < from ? -1 : 1) * 7; tone(3, 0, 0.3, 'triangle', 0.16, 0.5);
   if (p.hearts <= 0) { p.hearts = 5; bubble(p); }
 }
 // nothing is ever the end: she floats back in a bubble, and can pop it herself
@@ -220,7 +211,7 @@ function questUpdate(dt) {
     if (p.bubble) float(p, dt); else { walk(p, dt); if (inputs[p.id] && inputs[p.id].b) cast(p); }
     var lead = players[1 - idx];
     if (lead && !p.bubble && !lead.bubble && lead.x - p.x > 17 && lead.ground) bubble(p);
-    L.flakes.forEach(function (f) { if (!f.got && !p.bubble && Math.abs(f.x - p.x) < 1 && f.y > p.y - 0.4 && f.y < p.y + 2.8) { f.got = true; p.flakes++; scene.remove(f.m); burst(f.x, f.y, 0, null, 4); tone([12, 16, 19, 24][p.flakes % 4], 0, 0.18, 'sine', 0.13); } });
+    L.flakes.forEach(function (f) { if (!f.got && !p.bubble && Math.abs(f.x - p.x) < 1 && f.y > p.y - 0.4 && f.y < p.y + 2.8) { f.got = true; p.flakes++; scene.remove(f.m); burst(f.x, f.y, 0, null, 4); tone([12, 16, 19, 24][p.flakes % 4], 0, 0.18, 'sine', 0.13); if (p.flakes % 10 === 0) party(p.flakes, HEROES[p.who].name + ', ' + p.flakes + ' snowflakes!'); } });
   });
   foes = foes.filter(function (f) {
     if (f.dead) { if (t - f.dead > 0.45) { shatter(f); return false; } return true; }
@@ -263,7 +254,9 @@ function questUpdate(dt) {
 }
 function damage(f, n) { f.hp -= n; f.hit = t; tone(-2, 0, 0.1, 'square', 0.08, 0.5); if (f.hp <= 0 && !f.dead) freezeFoe(f); }
 function hitBoss(n) {
-  boss.hp -= n; boss.hit = t; tone(-7, 0, 0.12, 'square', 0.09, 0.5);
+  var was = boss.hp; boss.hp -= n; boss.hit = t;
+  if (was > boss.max * 0.66 && boss.hp <= boss.max * 0.66) say('He is starting to shiver! Keep going!');
+  if (was > boss.max * 0.33 && boss.hp <= boss.max * 0.33) say('Almost frozen! Olive believes in you!'); tone(-7, 0, 0.12, 'square', 0.09, 0.5);
   if (boss.hp <= 0 && !boss.dead) {
     boss.dead = t; shots.forEach(function (s) { if (s.foe) s.life = 0; }); foes.forEach(function (f) { if (!f.dead) freezeFoe(f); });
     boss.ice = add(scene, new T.IcosahedronGeometry(1, 1), new T.MeshLambertMaterial({color: '#bff4ff', transparent: true, opacity: 0.6, emissive: '#1a5a7a', flatShading: true}), boss.x, boss.y + 3, 0, 3, 3.8, 2.4);
@@ -311,34 +304,36 @@ function questDraw3d(dt) {
   if (n > 1) far = clamp((Math.abs(players[0].x - players[1].x) - 8) / 10, 0, 1);
   var fight = boss && boss.awake, tx = fight ? L.arena + 13 : mx + 3.2, d = fight ? 27 : 18.5 + far * 7;
   var k = Math.min(1, dt * 4);
-  camera.position.x += (tx - camera.position.x) * k; camera.position.y += (my + (fight ? 6.5 : 4.6) - camera.position.y) * k; camera.position.z += (d - camera.position.z) * k;
-  camera.lookAt(camera.position.x, camera.position.y - 2.2, 0);
-  moveBackdrop(back3d, camera.position.x, camera.position.y, 0, camera.position.x, t, dt);
+  camera.position.x += (tx - camera.position.x) * k; camera.position.y += (my + (fight ? 5.4 : 3.4) - camera.position.y) * k; camera.position.z += (d - camera.position.z) * k;
+  camera.lookAt(camera.position.x, camera.position.y - 0.4, 0);
+  var unit = H / (0.689 * camera.position.z);
+  layers(th.id, {x: camera.position.x * unit, rise: Math.max(0, camera.position.y - 3.4) * unit * 0.8});
+  moveBackdrop(back3d, camera.position.x, camera.position.y, 0, t, dt);
 }
 
 // ---------- the reindeer run: four lanes, faster and faster ----------
 var LANES = [-3.3, -1.1, 1.1, 3.3], LAND = 280;
 function startRun() {
-  screen = 'run'; screenAt = t; paused = false; boss = null;
-  run = {z: 0, lane: 1, x: LANES[1], y: 0, vy: 0, hearts: 3, safe: 0, flakes: 0, theme: 0, speed: 12, nextRow: 26, nextDeco: 0, items: [], tiles: [], decos: [], cool: 0, over: 0, jumps: 0, seed: rng(Date.now() % 100000 + 1)};
+  screen = 'run'; screenAt = t; paused = false; boss = null; blast = null;
+  run = {z: 0, lane: 1, x: LANES[1], y: 0, vy: 0, hearts: 3, safe: 0, carrots: 0, apples: 0, mile: 100, theme: 0, speed: 12, nextRow: 26, nextDeco: 0, items: [], tiles: [], decos: [], cool: 0, over: 0, jumps: 0, seed: rng(Date.now() % 100000 + 1)};
   landScene(0); jingle([0, 7, 12, 16]); cheer('Go Juniper!', 'Giddy up! Left and right to steer, A to jump!');
 }
 function landScene(n) {
-  run.theme = n; newScene(THEMES[n % 6]); run.items = []; run.tiles = []; run.decos = []; shots = []; fadeAt = t;
-  scene.fog = new T.Fog(th.fog, 38, 92);
+  PICS = {}; Paint.land(THEMES[n % 6].id); run.theme = n; newScene(THEMES[n % 6]); run.items = []; run.tiles = []; run.decos = []; shots = []; fadeAt = t;
+  scene.fog = new T.Fog(th.fog, 40, 96);
   var deer = buildDeer(), rider = buildRider();
   run.g = group(scene); run.g.add(deer); run.g.add(rider); deer.rotation.y = rider.rotation.y = Math.PI; run.g.scale.setScalar(0.9);
   rider.position.set(0, 0.75, 0.15); run.deer = deer; run.rider = rider;
   run.mark = add(scene, new T.CircleGeometry(0.9, 16), glow('#000000', 0.35), 0, 0.03, 0, 1); run.mark.rotation.x = -Math.PI / 2;
-  var road = tmat(surfTex(th.top)); road.map.wrapS = road.map.wrapT = T.RepeatWrapping;
-  var verge = tmat(surfTex(th.side), {color: '#9a9ab8'});
+  var road = tmat(surfTex(th.top), {color: '#a4a8bc'}); road.map.wrapS = road.map.wrapT = T.RepeatWrapping;
+  var verge = tmat(surfTex(th.id === 'forest' ? 'leaf' : th.side), {color: th.id === 'forest' ? '#6a4a5a' : '#9a9ab8'});
   run.makeTile = function (z) {
     var g = group(scene, 0, 0, z);
     var top = add(g, new T.PlaneGeometry(9.2, 12), road, 0, 0, 0, 1); top.rotation.x = -Math.PI / 2;
     var uv = top.geometry.attributes.uv; for (var i = 0; i < uv.count; i++) { uv.setX(i, uv.getX(i) * 3); uv.setY(i, uv.getY(i) * 4); }
     [-2.2, 0, 2.2].forEach(function (x) { for (var k = -4.5; k < 6; k += 3) add(g, BOX, glow(th.id === 'castle' ? '#ffd65a' : th.id === 'fire' ? '#ff8a2a' : '#7fd8ff', 0.75), x, 0.02, k, 0.09, 0.02, 1.4); });
-    [-1, 1].forEach(function (d) { add(g, BOX, verge, d * 4.9, -0.15, 0, 0.6, 0.7, 12); var side = add(g, new T.PlaneGeometry(13, 12), verge, d * 11.6, -0.5, 0, 1); side.rotation.x = -Math.PI / 2; });
-    if (th.id === 'castle') { var wt = castleWall(), wm = new T.MeshLambertMaterial({map: wt, emissive: '#ffffff', emissiveMap: wt, emissiveIntensity: 0.04, color: '#b4b4c0', side: T.DoubleSide}); [-1, 1].forEach(function (d) { add(g, new T.PlaneGeometry(12, 9), wm, d * 7.2, 4, 0, 1).rotation.y = -d * Math.PI / 2; }); }
+    [-1, 1].forEach(function (d) { add(g, BOX, verge, d * 4.9, -0.15, 0, 0.6, 0.7, 12); var side = add(g, new T.PlaneGeometry(th.id === 'castle' ? 3 : 36, 12), verge, d * (th.id === 'castle' ? 6.6 : 23), -0.5, 0, 1); side.rotation.x = -Math.PI / 2; });
+    if (th.id === 'castle') [-1, 1].forEach(function (d) { add(g, new T.PlaneGeometry(12, 9), cutout('wall', Paint.wall), d * 7.2, 4.2, 0, 1).rotation.y = -d * Math.PI / 2; });
     return g;
   };
   for (var z = 2; z > -100; z -= 12) run.tiles.push(run.makeTile(run.z + z));
@@ -348,11 +343,22 @@ function landScene(n) {
 }
 function decorate(z) {
   [-1, 1].forEach(function (d) {
-    var p = buildProp(th, run.seed); p.position.set(d * (th.id === 'castle' ? 6.2 : 7 + run.seed() * 3.5), -0.4, z - run.seed() * 3);
-    if (th.id === 'house' || th.prop === 'house') p.rotation.y = -d * 1.1;
-    scene.add(p); run.decos.push(p);
+    var n = run.seed() * 3 | 0, castle = th.id === 'castle', village = th.id === 'village';
+    var w = village ? 5 : castle ? 3 : 3.6 + run.seed() * 1.4, h = w * 2;
+    var p = add(scene, new T.PlaneGeometry(w, h), cutout(th.id + n, function () { return Paint.sprite(th.id, n); }), d * (castle ? 5.9 : village ? 8 : 6.6 + run.seed() * 3), h / 2 - (castle ? 0.2 : 0.1), z - run.seed() * 3, 1);
+    run.decos.push(p);
   });
 }
+// snacks for Juniper
+function snack(kind, x, y, z) {
+  var g = group(scene, x, y, z);
+  if (kind === 'carrot') { var c = add(g, CONE, '#ff8a1a', 0, -0.05, 0, 0.24, 0.85, 0.24); c.rotation.x = Math.PI; [-0.35, 0, 0.35].forEach(function (a) { add(g, CONE, '#3fbf4a', a * 0.35, 0.55, 0, 0.09, 0.42, 0.09).rotation.z = -a; }); }
+  else { add(g, BALL, '#e01c2c', 0, 0, 0, 0.34, 0.32, 0.34); add(g, LOW, glow('#ffb0b0'), -0.12, 0.1, 0.28, 0.07); add(g, CYL, '#4a2a16', 0, 0.38, 0, 0.035, 0.2, 0.035); add(g, LOW, '#3fbf4a', 0.15, 0.41, 0, 0.16, 0.05, 0.09).rotation.z = 0.4; }
+  add(g, BALL, glow(kind === 'carrot' ? '#ffd27a' : '#ff9a9a', 0.18), 0, 0.05, 0, 0.6);
+  run.items.push({type: 'snack', kind: kind, x: x, h: y, z: z, g: g});
+}
+// a great big flashing number
+function party(n, words) { blast = {n: n, at: t}; say(words); jingle([12, 16, 19, 24, 28, 31]); }
 function lowThing(kind, x, z) {
   var g = group(scene, x, 0, z);
   if (kind === 'rock') { var m = tmat(surfTex('stone')); add(g, new T.IcosahedronGeometry(1, 0), m, 0, 0.4, 0, 0.9, 0.7, 0.7).rotation.y = z; add(g, new T.IcosahedronGeometry(1, 0), m, 0.4, 0.2, 0.3, 0.5, 0.4, 0.4); }
@@ -373,7 +379,11 @@ function addRow() {
     if (r() < 0.38) { var kinds = th.foes, f = makeFoe(kinds[r() * kinds.length | 0]); f.type = 'foe'; f.lane = lane; f.x = LANES[lane]; f.y = 0; f.z = z; if (f.kind === 'golem') { f.g.scale.setScalar(0.72); f.h = 2.5; f.r = 0.95; f.hp = 3; } scene.add(f.g); f.g.position.set(f.x, 0, z); run.items.push(f); }
     else run.items.push({type: 'low', lane: lane, z: z, g: lowThing(['rock', 'log', 'spikes'][r() * 3 | 0], LANES[lane], z)});
   }
-  var free = order[3]; for (var k = 0; k < 3; k++) { var m = add(scene, new T.OctahedronGeometry(1), glow('#c8fbff'), LANES[free], 1.2, z - 2 + k * 2, 0.25, 0.36, 0.12); run.items.push({type: 'flake', lane: free, z: z - 2 + k * 2, g: m}); }
+  var free = order[3], food = r() < 0.5 ? 'carrot' : 'apple';
+  for (var k = 0; k < 3; k++) snack(food, LANES[free], 1.1, z - 2.4 + k * 2.4);
+  // and a treat up high for a brave jumper
+  var low = run.items.filter(function (o) { return o.type === 'low' && o.z === z; })[0];
+  if (low && r() < 0.7) snack(food === 'carrot' ? 'apple' : 'carrot', LANES[low.lane], 3, z);
   run.nextRow += Math.max(10.5, run.speed * (0.95 - hard * 0.25)) + r() * 4;
 }
 function steer(d) { if (run.over) return; var l = clamp(run.lane + d, 0, 3); if (l !== run.lane) { run.lane = l; tone(d > 0 ? 9 : 7, 0, 0.09, 'triangle', 0.08); } }
@@ -387,8 +397,8 @@ function bonk() {
   if (run.safe > 0) return;
   run.hearts--; run.safe = 1.7; tone(0, 0, 0.4, 'triangle', 0.2, 0.4); burst(run.x, 1.5, run.z, null, 12);
   if (run.hearts <= 0) {
-    run.over = t; run.score = Math.floor(-run.z) + run.flakes * 5; run.record = run.score > saved.best; if (run.record) { saved.best = run.score; keep(); }
-    jingle([12, 9, 5, 0]); say('Wipe out! You rode ' + Math.floor(-run.z) + ' steps!' + (run.record ? ' A new record!' : ''));
+    run.over = t; run.score = Math.floor(-run.z) + (run.carrots + run.apples) * 5; run.record = run.score > saved.best; if (run.record) { saved.best = run.score; keep(); }
+    jingle([12, 9, 5, 0]); say('Wipe out! You rode ' + Math.floor(-run.z) + ' meters and fed Juniper ' + (run.carrots + run.apples) + ' snacks!' + (run.record ? ' A new record! Amazing!' : ' Want to ride again?'));
   } else say(['Whoa!', 'Oopsie!', 'Careful!'][Math.random() * 3 | 0]);
 }
 function runUpdate(dt) {
@@ -398,6 +408,9 @@ function runUpdate(dt) {
   run.x += (LANES[run.lane] - run.x) * Math.min(1, dt * 13);
   run.vy -= 30 * dt; run.y += run.vy * dt; if (run.y <= 0) { run.y = 0; run.vy = 0; run.jumps = 0; }
   if (inputs[run.pad] && inputs[run.pad].b) snowball();
+  if (-run.z >= run.mile && !run.over) {
+    party(run.mile, run.mile + ' meters! ' + ['Amazing!', 'Wow!', 'You are flying!', 'Unstoppable!', 'Go Juniper go!'][(run.mile / 100 - 1) % 5]); run.mile += 100;
+  }
   var land = Math.floor(-run.z / LAND);
   if (land !== run.theme && !run.over) { run.nextRow = -run.z + 30; landScene(land); cheer(th.name, th.say); jingle([7, 12, 16, 19]); return; }
   while (run.nextRow < -run.z + 88) addRow();
@@ -407,11 +420,23 @@ function runUpdate(dt) {
   run.items = run.items.filter(function (o) {
     if (o.dead) { if (t - o.dead > 0.3) { shatter(o); return false; } return true; }
     if (o.type === 'foe') { o.g.position.z = o.z; moveFoe(o); }
-    if (o.type === 'flake') { o.g.rotation.y = t * 4; if (o.lane === run.lane && o.z <= oz + 0.8 && o.z > run.z - 0.8 && run.y < 1.8) { run.flakes++; tone([12, 16, 19, 24][run.flakes % 4], 0, 0.15, 'sine', 0.13); burst(run.x, 1.4, o.z, null, 3); scene.remove(o.g); return false; } }
+    if (o.type === 'snack') {
+      o.g.rotation.y = t * 4; o.g.position.y = o.h + Math.sin(t * 5 + o.z) * 0.1;
+      if (!run.over && Math.abs(o.x - run.x) < 1 && o.z <= oz + 0.8 && o.z > run.z - 0.8 && Math.abs(o.h - (run.y + 1.2)) < 1.4) {
+        if (o.kind === 'carrot') run.carrots++; else run.apples++;
+        var total = run.carrots + run.apples;
+        tone([12, 16, 19, 24][total % 4], 0, 0.15, 'sine', 0.13); burst(run.x, o.h, o.z, o.kind === 'carrot' ? '#ffb02a' : '#ff5a5a', 5); scene.remove(o.g);
+        if (total % 25 === 0) party(total, total + ' snacks! Juniper is so happy!');
+        else if (total % 7 === 1) talk(o.kind === 'carrot' ? ['Yummy carrot!', 'Crunch crunch!', 'Juniper loves carrots!'][Math.random() * 3 | 0] : ['Juicy apple!', 'Apple time!', 'So sweet!'][Math.random() * 3 | 0]);
+        return false;
+      }
+    }
     else if (!run.over) {
+      if (o.kind === 'golem' && !o.warned && run.z - o.z < 30) { o.warned = true; talk('A stone giant! Look out!'); }
       var here = o.type === 'crack' || Math.abs(LANES[o.lane] - run.x) < 1.1, depth = o.type === 'crack' ? 1 : 0.9;
       var clear = o.type === 'crack' ? 0.15 : o.type === 'low' ? 0.8 : o.h * 0.75;
-      if (here && Math.abs(o.z - run.z) < depth && run.y < clear) bonk();
+      if (here && Math.abs(o.z - run.z) < depth && run.y < clear) { o.hit2 = true; bonk(); }
+      if (here && !o.hit2 && !o.passed && o.z > run.z + depth && run.y > 0.3) { o.passed = true; talk(['Great jump!', 'Wheee!', 'Super leap!', 'Wow, Bjorn!'][Math.random() * 4 | 0]); }
     }
     if (o.z > run.z + 9) { scene.remove(o.g); return false; }
     return true;
@@ -436,16 +461,17 @@ function runDraw3d(dt) {
   u.arms.forEach(function (a) { a.up.rotation.x = -0.8; a.low.rotation.x = -0.5; });
   if (run.over) { var k = Math.min(1.4, t - run.over); run.rider.position.set(k * 1.6, 0.72 + Math.sin(k * 2.2) * 2 - k * 0.5, 0.15 - k); run.rider.rotation.set(k * 4, Math.PI, k * 3); run.g.rotation.z = Math.min(1, k) * 0.5; }
   run.mark.position.set(run.x, 0.04, run.z);
-  camera.position.set(run.x * 0.5, 5.8 + run.y * 0.25, run.z + 10); camera.lookAt(run.x * 0.6, 1.5 + run.y * 0.2, run.z - 5.5);
-  moveBackdrop(back3d, camera.position.x, 5.2, camera.position.z - 9, -run.z * 0.15, t, dt);
+  camera.position.set(run.x * 0.5, 5.6 + run.y * 0.25, run.z + 13); camera.lookAt(run.x * 0.6, 2.8 + run.y * 0.2, run.z - 14);
+  var base = {castle: 0.66, village: 0.66, peaks: 0.8, cave: 0.62, forest: 0.76, fire: 0.75}[th.id];
+  layers(th.id, {scale: 0.72, x: run.x * 60, y: 252 - base * H * 0.72, fill: th.fog, water: false});
+  moveBackdrop(back3d, camera.position.x, 5.2, camera.position.z - 12, t, dt);
 }
 
 // ---------- the title stage ----------
 function showStage() {
-  newScene(THEMES[2]); var r = rng(3);
-  var ground = tmat(surfTex('snow'), {color: '#9fb4e8'}); add(scene, new T.PlaneGeometry(90, 50), ground, 0, 0, -18, 1).rotation.x = -Math.PI / 2;
-  for (var i = -5; i <= 5; i++) { if (Math.abs(i) < 2) continue; var p = buildProp(THEMES[2], r); p.position.set(i * 3.4 + r(), 0, -7 - r() * 6); scene.add(p); }
-  [-1, 1].forEach(function (d) { var cr = buildProp(THEMES[3], r); cr.position.set(d * 7.4, 0, -1.5); cr.scale.setScalar(1.1); scene.add(cr); });
+  PICS = {}; Paint.land('cave'); newScene(THEMES[3]);
+  var face = pic(Paint.ledge('cave', 244)); face.wrapS = T.MirroredRepeatWrapping; face.repeat.set(5, 1);
+  add(scene, new T.PlaneGeometry(30, 3), new T.MeshBasicMaterial({map: face, transparent: true}), 0, -1.35, 2.9, 1);
   var queen = buildQueen(), sis = buildSister(), ol = buildOlive(), deer = buildDeer(), rider = buildRider();
   queen.position.set(-5.2, 0, 2); queen.scale.setScalar(1.55); queen.rotation.y = 0.35;
   sis.position.set(-2.9, 0, 0.4); sis.scale.setScalar(1.35); sis.rotation.y = 0.2;
@@ -455,19 +481,21 @@ function showStage() {
   queen.position.x += 0.3; showActors = [queen, sis, rider, ol, deer]; gather();
 }
 function showDraw3d(dt) {
+  layers('cave', {x: Math.sin(t * 0.25) * 120});
+  bx.fillStyle = 'rgba(1,5,26,0.5)'; bx.fillRect(0, 0, W, H);
   pose(showActors[0], {seed: 0}); pose(showActors[1], {seed: 2, wave: true}); pose(showActors[2], {seed: 4});
   showActors[0].userData.arms[1].up.rotation.set(-0.9, 0, -0.5); showActors[0].userData.arms[1].low.rotation.x = -0.7;
   showActors[3].userData.head.rotation.z = Math.sin(t * 2.5) * 0.18; showActors[3].position.y = Math.abs(Math.sin(t * 3)) * 0.12;
   showActors[4].userData.neck.rotation.x = Math.sin(t * 1.3) * 0.08;
   if (Math.random() < dt * 14) burst(-3.9 + Math.random() * 0.4, 2.9 + Math.random() * 0.4, 2.6, null, 1);
   camera.position.set(Math.sin(t * 0.25) * 0.7, 3.3, 14.5); camera.lookAt(0, 2.35, 0);
-  moveBackdrop(back3d, camera.position.x, 4.5, 0, t * 2, t, dt);
+  moveBackdrop(back3d, camera.position.x, 4.5, 0, t, dt);
 }
 function home() { screen = 'title'; screenAt = fadeAt = t; paused = false; boss = null; showStage(); }
 
 // ---------- buttons ----------
 function press(id, k) {
-  audio0();
+  audio0(); unlockMusic();
   if (paused) {
     if (k === 'up' || k === 'down') { row = 1 - row; tone(9, 0, 0.1); }
     else if (k === 'a') { paused = false; if (row) home(); } else if (k === 'start') paused = false;
@@ -514,8 +542,8 @@ function leave(id) {
   if (p && players.length > 1) { players.splice(players.indexOf(p), 1); if (p.m) { scene.remove(p.m); scene.remove(p.mark); if (p.bubble) scene.remove(p.bubble.m); } }
 }
 function back() { if (screen === 'play' || screen === 'run') { paused = !paused; row = 0; } else if (screen === 'pick') home(); return 'stay'; }
-function freeze() { if (screen === 'play' || screen === 'run') paused = true; if (ac) ac.suspend(); }
-function thaw() { if (ac) ac.resume(); }
+function freeze() { if (screen === 'play' || screen === 'run') paused = true; if (ac) ac.suspend(); stopMusic(); }
+function thaw() { if (ac) ac.resume(); unlockMusic(); }
 function invite(src) { var i = new Image(); i.onload = function () { inviteImage = i; }; i.src = src; }
 var KEYS = {ArrowLeft: ['k', 'x', -1], ArrowRight: ['k', 'x', 1], ArrowUp: ['k', 'y', -1], ArrowDown: ['k', 'y', 1], Space: ['k', 'a', 1], KeyX: ['k', 'b', 1], Enter: ['k', 'a', 1], Escape: ['k', 'start', 1], KeyA: ['k2', 'x', -1], KeyD: ['k2', 'x', 1], KeyW: ['k2', 'a', 1], KeyF: ['k2', 'b', 1]};
 ['keydown', 'keyup'].forEach(function (type) { document.addEventListener(type, function (e) { var k = KEYS[e.code]; if (!k) return; e.preventDefault(); if (!e.repeat) input(k[0], k[1], type === 'keydown' ? k[2] : 0); }); });
@@ -558,6 +586,12 @@ function star(x, y, r, a) {
 // tall icy block letters with depth, a glow, a passing gleam and icicles
 var logo = document.createElement('canvas'); logo.width = W; logo.height = 260;
 function logoDraw() {
+  // turning beams of light and a halo behind the name
+  c.save(); c.globalCompositeOperation = 'lighter'; c.translate(W / 2, 130); c.scale(1, 0.42);
+  var halo = c.createRadialGradient(0, 0, 20, 0, 0, 560); halo.addColorStop(0, 'rgba(110,220,255,' + (0.34 + Math.sin(t * 2) * 0.1) + ')'); halo.addColorStop(1, 'rgba(110,220,255,0)');
+  c.fillStyle = halo; c.fillRect(-640, -640, 1280, 1280);
+  for (var n = 0; n < 16; n++) { c.rotate(Math.PI / 8); c.fillStyle = 'rgba(150,230,255,' + (0.05 + 0.04 * Math.sin(t * 3 + n * 2)) + ')'; c.beginPath(); c.moveTo(0, 0); c.lineTo(760, -46 + Math.sin(t + n) * 10); c.lineTo(760, 46); c.fill(); }
+  c.restore();
   var g = logo.getContext('2d'), word = 'FREEZING', size = 150, x = W / 2, y = 130;
   g.clearRect(0, 0, W, 260); g.font = FANCY.replace('{s}', size); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
   g.shadowColor = '#4fd8ff'; g.shadowBlur = 34 + Math.sin(t * 2) * 12; g.lineWidth = 20; g.strokeStyle = '#0b2a66'; g.strokeText(word, x, y + 8); g.shadowBlur = 0;
@@ -571,8 +605,8 @@ function logoDraw() {
   g.globalCompositeOperation = 'source-over';
   var half = g.measureText(word).width / 2;
   for (var i = 0; i < 17; i++) { var ix = x - half + 20 + i * (half * 2 - 40) / 16, len = 14 + (i * 37 % 26); g.fillStyle = 'rgba(200,244,255,0.9)'; g.beginPath(); g.moveTo(ix - 6, y + 62); g.lineTo(ix + 6, y + 62); g.lineTo(ix, y + 62 + len); g.fill(); }
-  c.drawImage(logo, 0, 0);
-  for (var k = 0; k < 11; k++) { var tw = (t * 0.7 + k * 0.37) % 1; star(x - half + (k * 173 % (half * 2)), 70 + (k * 59 % 120), 8 + 22 * Math.sin(tw * Math.PI), Math.sin(tw * Math.PI)); }
+  c.save(); c.shadowColor = '#7fe8ff'; c.shadowBlur = 26 + Math.sin(t * 2.6) * 14; c.drawImage(logo, 0, 0); c.restore();
+  for (var k = 0; k < 26; k++) { var tw = (t * 0.7 + k * 0.37) % 1; star(x - half + (k * 173 % (half * 2)), 55 + (k * 59 % 140), 6 + (k % 4 ? 20 : 38) * Math.sin(tw * Math.PI), Math.sin(tw * Math.PI)); }
 }
 function hearts(n, max, x, y, align, color) { var s = ''; for (var i = 0; i < max; i++) s += i < n ? '♥' : '♡'; text(s, x, y, 38, color, align); }
 function draw() {
@@ -601,10 +635,20 @@ function draw() {
     if (screen === 'ending') { logoDraw(); text('You saved Olive!', W / 2, 590, 66, '#ffe27a'); text('The End', W / 2, 650, 34); if (t - screenAt > 3) text('A: home', W / 2, 695, 24, '#bfefff'); for (var i = 0; i < 40; i++) star((i * 197 + t * 30) % W, (i * 83 + t * (60 + i % 5 * 20)) % H, 10, 0.8); }
   } else {
     var dist = Math.floor(-run.z);
-    hearts(run.hearts, 3, 30, 44, 'left', '#ff6a8a'); text('❄ ' + run.flakes, 30, 94, 32, '#bff4ff', 'left');
+    hearts(run.hearts, 3, 30, 44, 'left', '#ff6a8a'); text('🥕 ' + run.carrots + '   🍎 ' + run.apples, 30, 96, 36, '#fff', 'left');
     text(dist + ' m', W - 30, 44, 44, '#fff', 'right'); text('Best ' + saved.best, W - 30, 90, 26, '#bfefff', 'right');
     if (screen === 'run' && t - screenAt < 5) text('◀ ▶ steer     A jump (twice!)     B snowball', W / 2, 680, 28);
     if (screen === 'over') { box(340, 190, 600, 340, 'rgba(6,16,52,0.88)', '#8fe8ff'); text('WIPE OUT!', W / 2, 265, 74, '#ff9a8a'); text('Score ' + run.score, W / 2, 352, 48); text(run.record ? '★ New record! ★' : 'Best ' + saved.best, W / 2, 410, 32, '#ffe27a'); text('A: ride again     B: home', W / 2, 482, 30, '#bfefff'); }
+  }
+  if (blast && t - blast.at < 2 && (screen === 'play' || screen === 'run')) {
+    var age = t - blast.at, size = 190 * Math.min(1, age * 5) * (1 + Math.sin(age * 14) * 0.08), hue = (t * 400) % 360;
+    c.save(); c.globalAlpha = age > 1.5 ? (2 - age) * 2 : 1; c.translate(W / 2, 270); c.rotate(Math.sin(age * 8) * 0.06);
+    c.globalCompositeOperation = 'lighter';
+    for (var n = 0; n < 12; n++) { c.rotate(Math.PI / 6); c.fillStyle = 'hsla(' + (hue + n * 30) + ',100%,60%,0.22)'; c.beginPath(); c.moveTo(0, 0); c.lineTo(420, -38); c.lineTo(420, 38); c.fill(); }
+    c.globalCompositeOperation = 'source-over'; c.shadowColor = 'hsl(' + hue + ',100%,60%)'; c.shadowBlur = 40;
+    text(blast.n + '!', 0, 0, Math.max(10, size | 0), 'hsl(' + ((hue + 180) % 360) + ',100%,72%)');
+    c.restore();
+    for (var s = 0; s < 22; s++) { var q = s / 22 * 6.283; star(W / 2 + Math.cos(q) * age * 520, 270 + Math.sin(q) * age * 330, 22, Math.max(0, 1 - age / 1.6)); }
   }
   if (banner && t - banner.at < 2.5 && (screen === 'play' || screen === 'run')) text(banner.text, W / 2, 170, 54, '#dffaff');
   if (t - fadeAt < 0.6) { c.fillStyle = 'rgba(225,248,255,' + (1 - (t - fadeAt) / 0.6) + ')'; c.fillRect(0, 0, W, H); }

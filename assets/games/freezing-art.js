@@ -1,13 +1,14 @@
 // Freezing: original low-poly, painted-texture characters and monsters.
 var T = THREE, TAU = Math.PI * 2, TEX = {}, MATS = {};
-var BALL = new T.SphereGeometry(1, 10, 8), LOW = new T.SphereGeometry(1, 7, 5), BOX = new T.BoxGeometry(1, 1, 1),
+var BALL = new T.SphereGeometry(1, 22, 16), LOW = new T.SphereGeometry(1, 14, 10), BOX = new T.BoxGeometry(1, 1, 1),
   CONE = new T.ConeGeometry(1, 1, 6), CYL = new T.CylinderGeometry(1, 1, 1, 10), RING = new T.TorusGeometry(1, 0.07, 5, 28);
 
 // ---------- textures, painted on small canvases so they keep that chunky console look ----------
 function canvasTex(key, w, h, paint, repeat) {
   if (TEX[key]) return TEX[key];
-  var cv = document.createElement('canvas'); cv.width = w; cv.height = h; paint(cv.getContext('2d'), w, h);
-  var x = new T.CanvasTexture(cv); x.magFilter = T.NearestFilter; x.minFilter = T.LinearMipmapLinearFilter;
+  var cv = document.createElement('canvas'), k = Math.max(w, h) <= 128 ? 4 : Math.max(w, h) <= 256 ? 2 : 1; cv.width = w * k; cv.height = h * k;
+  var g = cv.getContext('2d'); g.scale(k, k); paint(g, w, h);
+  var x = new T.CanvasTexture(cv); x.anisotropy = 4; x.minFilter = T.LinearMipmapLinearFilter;
   if (T.SRGBColorSpace) x.colorSpace = T.SRGBColorSpace;
   if (repeat) { x.wrapS = x.wrapT = T.RepeatWrapping; x.repeat.set(repeat[0], repeat[1]); }
   return TEX[key] = x;
@@ -42,6 +43,17 @@ function mesh(p, pos, uv, idx, material) {
   var m = new T.Mesh(g, typeof material === 'string' ? mat(material) : material); p.add(m); return m;
 }
 function loft(p, rings, seg, material, caps) {
+  // round the profile off between the rings, and give it twice the sides
+  var out = [], at = function (i) { return rings[Math.max(0, Math.min(rings.length - 1, i))]; };
+  for (var i = 0; i < rings.length - 1; i++) for (var k = 0; k < 3; k++) {
+    var s = k / 3, q = [];
+    for (var j = 0; j < 5; j++) { var a = at(i - 1)[j] || 0, b = at(i)[j] || 0, c = at(i + 1)[j] || 0, d = at(i + 2)[j] || 0, v = 0.5 * (2 * b + (c - a) * s + (2 * a - 5 * b + 4 * c - d) * s * s + (3 * b - a - 3 * c + d) * s * s * s); q.push(j === 1 || j === 2 ? Math.max(0.004, v) : v); }
+    out.push(q);
+  }
+  out.push(rings[rings.length - 1]);
+  return loftRaw(p, out, seg * 2, material, caps);
+}
+function loftRaw(p, rings, seg, material, caps) {
   var pos = [], uv = [], idx = [], lo = rings[0][0], hi = rings[rings.length - 1][0], n = seg + 1;
   rings.forEach(function (r) {
     for (var i = 0; i <= seg; i++) { var a = (i / seg - 0.5) * TAU; pos.push((r[3] || 0) + Math.sin(a) * r[1], r[0], (r[4] || 0) + Math.cos(a) * r[2]); uv.push(i / seg, (r[0] - lo) / (hi - lo || 1)); }
@@ -180,8 +192,8 @@ function buildQueen() {
 }
 // Annika, the big sister: brown wavy bob, red ribbon, red folk dress with white sleeves and a black laced bodice
 function buildSister() {
-  var g = person({key: 'annika', skin: '#f7c9a6', hair: '#6b3a1e', leg: '#2a1c2c', boot: '#3a241c', sleeve: '#fff6ee', cape: null, furTrim: plain('creamfur', '#f3e6d2'),
-    face: faceTex('annika', '#f7c9a6', '#7a4a22', '#c44358', '#4a2612'), dress: dressTex('annika', '#c8232f', '#1f1420', '#ffd65a', '#ff8a9a'), bodice: bodiceTex('annika', '#241a26', '#c8232f', '#ffd65a')});
+  var g = person({key: 'eleanor', skin: '#f7c9a6', hair: '#f0bc4e', leg: '#2a1c2c', boot: '#3a241c', sleeve: '#fff6ee', cape: null, furTrim: plain('creamfur', '#f3e6d2'),
+    face: faceTex('eleanor', '#f7c9a6', '#3a8a6a', '#c44358', '#b07a2a'), dress: dressTex('eleanor', '#c8232f', '#1f1420', '#ffd65a', '#ff8a9a'), bodice: bodiceTex('eleanor', '#241a26', '#c8232f', '#ffd65a')});
   var u = g.userData, head = u.head, hair = u.hair;
   hairCap(head, hair, -0.28);
   fringe(head, hair, [[-0.28, -0.02, -0.08, 0.04], [-0.05, 0.27, 0.22, 0]]);
