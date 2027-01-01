@@ -27,6 +27,7 @@ function sfx(name) {
   var n = ac.currentTime;
   if (name === 'alarm') { tone(16, n, 0.14, 'square', 0.09); tone(11, n + 0.16, 0.14, 'square', 0.09); }
   else if (name === 'lava') { tone(-17, n, 0.9, 'sawtooth', 0.14, 2.5); hiss(n, 0.8, 0.2, 500); }
+  else if (name === 'dash') { hiss(n, 0.16, 0.16, 1400); tone(7, n, 0.14, 'sawtooth', 0.05, 2.5); }
   else if (name === 'jump') tone(3, n, 0.16, 'triangle', 0.1, 2.2);
   else if (name === 'sing') tone([12, 16, 19, 24][Math.random() * 4 | 0], n, 0.12, 'sine', 0.08);
   else if (name === 'slash') { hiss(n, 0.14, 0.13, 2200); tone([19, 21, 23][Math.random() * 3 | 0], n, 0.1, 'triangle', 0.05, 0.5); }

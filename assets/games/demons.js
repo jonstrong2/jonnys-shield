@@ -18,6 +18,7 @@ function aim(dt) {
 }
 
 var STAGES = 6, RANGE = 3, TALK = 2.5;
+var mode = 'battle', MODES = [{id: 'battle', name: 'STAGE BATTLE', icon: '⚔️', line: 'Clear the room, pick a present'}, {id: 'run', name: 'TOUR RUN', icon: '🏃', line: 'Run, jump and climb across the city'}];
 var scene, venue, venueAt = 0, t = 0, screen = 'load', paused = false, pausePick = 0, players = [], demons = [], shots = [], bits = [], fans = [],
   boss = null, stage = 1, tour = 1, meter = 0, gifts = [], giftPick = 1, giftOwner = 0, screenAt = 0, banner = null, inviteImage = null, order = [], chorusAt = -9;
 var saved = {tours: 0};
@@ -56,6 +57,7 @@ function join(id) {
   sfx('free'); say('Player ' + (n + 1) + '! Pick your singer.');
 }
 function maxHearts(p) { return (p.easy ? 5 : 4) + (p.gift.heart || 0); }
+function modeName() { return MODES[mode === 'run' ? 1 : 0].name.toLowerCase(); }
 function startTour() {
   fadeAt = t; stage = 1; meter = 0; order = tourRooms();
   players.forEach(function (p) { p.gift = {}; p.hp = maxHearts(p); });
@@ -92,7 +94,7 @@ function startStage() {
   players.forEach(function (p, i) {
     p.x = players.length > 1 ? (i ? 2 : -2) : 0; p.z = 4.5; p.face = Math.PI; p.dir = {x: 0, y: -1}; p.swing = null; p.combo = 0; p.yaw = Math.PI; p.vx = p.vz = 0; p.cool = 0; p.safe = 2; p.bubble = 0; p.spinAt = -9; p.spinReady = 0;
     p.hp = Math.max(p.hp, maxHearts(p) - 1); p.shield = !!p.gift.shield;
-    p.lift = 0; p.air = false; p.vy = 0;
+    p.lift = 0; p.air = false; p.vy = 0; p.dash = null; p.slam = false; p.dashReady = 0; p.flipAt = -9;
     p.model = buildSinger(p.who, p.outfit); p.model.scale.setScalar(1.12); p.model.rotation.y = p.yaw; scene.add(p.model); makeTrail(p);
     p.mark = footing(SINGERS[p.who].main, 1.05); scene.add(p.mark);
     p.shieldMesh = add(scene, new T.IcosahedronGeometry(1, 1), glow('#bdf3ff', 0.18), 0, 1.7, 0, 1.6);
@@ -282,9 +284,36 @@ function toPad(p) {
   if (best) { p.x = best.x; p.z = best.z; }
 }
 var JUMP = 11, GRAVITY = 28, AIR = 2 * JUMP / GRAVITY;
+// a quick burst the way you are facing: through demons, out of trouble
+function dash(p) {
+  if (t < (p.dashReady || 0) || p.slam) return;
+  var x = p.stick ? p.stick.x : 0, y = p.stick ? p.stick.y : 0, l = Math.hypot(x, y);
+  if (l < 0.35) { x = Math.sin(p.face); y = Math.cos(p.face); l = 1; }
+  p.dash = {until: t + 0.18, x: x / l, z: y / l, hit: []}; p.dashReady = t + 0.7; p.safe = Math.max(p.safe, 0.35); p.face = Math.atan2(x, y); p.aim = null;
+  if (p.air) p.vy = 0;
+  sfx('dash'); burst(p.x, p.lift + 0.6, p.z, SINGERS[p.who].blade, 6);
+}
+// from the air, straight down, with a ring that knocks everything over
+function slam(p) {
+  if (p.slam) return;
+  p.slam = true; p.vy = -24; p.aim = {x: 0, z: 0}; p.dash = null; p.swing = null; p.safe = Math.max(p.safe, 0.8); sfx('spin');
+}
+function slamLand(p) {
+  p.slam = false; p.safe = Math.max(p.safe, 0.6); sfx('lava');
+  var R = 3.6 + (p.gift.spin || 0) * 0.6, ring = add(scene, RING, glow(SINGERS[p.who].blade), p.x, p.lift + 0.15, p.z, 0.5); ring.rotation.x = -Math.PI / 2;
+  bits.push({m: ring, ring: R, life: 0.35, max: 0.35}); burst(p.x, p.lift + 0.3, p.z, '#ffffff', 14);
+  targets().forEach(function (d) { var l = Math.hypot(d.x - p.x, d.z - p.z) || 1; if (l < R + d.r) { if (d !== boss) { d.kx = (d.x - p.x) / l * 11; d.kz = (d.z - p.z) / l * 11; } damage(d, 2); } });
+  fans.forEach(function (f) { if (!f.freed && Math.hypot(f.x - p.x, f.z - p.z) < R) freeFan(f); });
+  shots.forEach(function (q) { if (q.foe && Math.hypot(q.x - p.x, q.z - p.z) < R) q.life = 0; });
+}
 function jump(p) {
-  if (p.air) return;
-  p.air = true; p.vy = JUMP; p.aim = null; sfx('jump');
+  if (p.slam) return;
+  if (p.air) {
+    // once more in mid air, with a flip
+    if (p.twice) return;
+    p.twice = true; p.vy = JUMP * 0.85; p.flipAt = t; p.aim = null; sfx('jump'); burst(p.x, p.lift, p.z, '#ffffff', 6); return;
+  }
+  p.air = true; p.twice = false; p.vy = JUMP; p.aim = null; sfx('jump');
   var x = p.input.x, y = p.input.y;
   if (p.easy) { if (p.stick) { x = p.stick.x; y = p.stick.y; } }
   var l = Math.hypot(x, y);
@@ -301,9 +330,17 @@ function jump(p) {
 // height: steps up on to platforms, jumps and comes down, and the lava gets anyone who touches it
 function heights(p, dt) {
   var ground = liftAt(p.x, p.z);
+  if (p.dash) {
+    // a dash holds its height, then gravity has its say again
+    var q = p.dash;
+    targets().forEach(function (d) { if (q.hit.indexOf(d) < 0 && Math.hypot(d.x - p.x, d.z - p.z) < d.r + 0.9) { q.hit.push(d); if (d !== boss) { d.kx = q.x * 9; d.kz = q.z * 9; } burst(d.x, 1.2, d.z, SINGERS[p.who].blade, 5); sfx('hit'); damage(d, 1); } });
+    fans.forEach(function (f) { if (!f.freed && Math.hypot(f.x - p.x, f.z - p.z) < 1.6) freeFan(f); });
+    if (t >= q.until) p.dash = null;
+    p.off = 0; return;
+  }
   if (p.air) {
     p.vy -= GRAVITY * dt; p.lift += p.vy * dt;
-    if (p.vy < 0 && p.lift <= ground) { p.lift = ground; p.air = false; p.aim = null; p.off = 0; }
+    if (p.vy < 0 && p.lift <= ground) { p.lift = ground; p.air = false; p.aim = null; p.off = 0; if (p.slam) slamLand(p); }
     return;
   }
   p.lift += (ground - p.lift) * Math.min(1, dt * 18);
@@ -312,7 +349,7 @@ function heights(p, dt) {
   if (p.off > 0.12) sink(p);
 }
 function sink(p) {
-  p.bubble = players.length > 1 ? 7 : 3; p.swing = null; p.air = false; p.aim = null; p.off = 0;
+  p.dash = null; p.slam = false; p.bubble = players.length > 1 ? 7 : 3; p.swing = null; p.air = false; p.aim = null; p.off = 0;
   burst(p.x, 0.3, p.z, '#ff8a1c', 20); sfx('ouch'); cheer(SINGERS[p.who].name + ' is in a bubble!', '');
 }
 function lavaAlarm() {
@@ -369,6 +406,7 @@ function movePlayer(p, dt) {
   if (p.swing) speed *= 0.4;
   if (x || y) { var n = Math.hypot(x, y); p.dir = {x: x / n, y: y / n}; if (!p.swing) p.face = Math.atan2(x, y); }
   p.stick = {x: x, y: y};
+  if (p.dash) { x = p.dash.x; y = p.dash.z; speed = 21; }
   // a helped jump flies itself to the platform it picked
   if (p.air && p.aim) { x = p.aim.x / speed; y = p.aim.z / speed; }
   p.x = clamp(p.x + x * speed * dt, -HALF_W, HALF_W); p.z = clamp(p.z + y * speed * dt, doorOpen && Math.abs(p.x) < 1.6 ? -HALF_D - 1.2 : -HALF_D, HALF_D);
@@ -376,7 +414,7 @@ function movePlayer(p, dt) {
 }
 function update(dt) {
   players.forEach(function (p, idx) {
-    p.safe -= dt; p.cool -= dt; if (p.bubble > 0) { p.swing = null; p.air = false; p.aim = null; }
+    p.safe -= dt; p.cool -= dt; if (p.bubble > 0) { p.swing = null; p.air = false; p.aim = null; p.dash = null; p.slam = false; }
     if (p.bubble > 0) {
       p.bubble -= dt;
       var friend = players[1 - idx];
@@ -499,10 +537,16 @@ function press(id, k) {
     else if (k === 'start') paused = false;
     return;
   }
-  if (screen === 'title') { if (k === 'a' || k === 'start') { screen = 'pick'; screenAt = t; players = []; join(id); players[0].input = inputs[id]; } return; }
+  if (screen === 'title') { if (k === 'a' || k === 'start') { screen = 'mode'; screenAt = t; say('Pick a game! ' + modeName()); } return; }
+  if (screen === 'mode') {
+    if (k === 'left' || k === 'right') { mode = mode === 'battle' ? 'run' : 'battle'; sfx('move'); say(modeName()); }
+    else if (k === 'b') screen = 'title';
+    else if (k === 'a' || k === 'start') { screen = 'pick'; screenAt = t; sfx('gift'); players = []; join(id); players[0].input = inputs[id]; }
+    return;
+  }
   if (screen === 'pick') {
     if (!p) { if (k === 'a' || k === 'start') { join(id); if (playerOf(id)) playerOf(id).input = inputs[id]; } return; }
-    if (k === 'b') { if (p.ready) p.ready = false; return; }
+    if (k === 'b') { if (p.ready) p.ready = false; else if (players.length === 1) { players = []; screen = 'mode'; } return; }
     if (p.ready) return;
     var taken = players.filter(function (q) { return q !== p; }).map(function (q) { return q.who; });
     if (k === 'left' || k === 'right') { do p.who = (p.who + (k === 'left' ? 2 : 1)) % 3; while (taken.indexOf(p.who) >= 0); sfx('move'); say(SINGERS[p.who].name); }
@@ -520,12 +564,19 @@ function press(id, k) {
     else if (k === 'a') takeGift();
     return;
   }
-  if (screen === 'win') { if (k === 'a' && t - screenAt > 2) { tour++; startTour(); } else if (k === 'b' && t - screenAt > 2) { screen = 'title'; } return; }
+  if (screen === 'win') { if (k === 'a' && t - screenAt > 2) { tour++; if (mode === 'run') Run.start(); else startTour(); } else if (k === 'b' && t - screenAt > 2) { screen = 'title'; } return; }
+  if (screen === 'run') {
+    if (k === 'start') { paused = true; pausePick = 0; return; }
+    if (!p) { if (k === 'a' && players.length < 2) { var taken = players[0].who; join(id); p = playerOf(id); p.input = inputs[id]; p.who = (taken + 1) % 3; Run.join(p); } return; }
+    Run.press(p, k); return;
+  }
   if (screen === 'play') {
     if (k === 'start') { paused = true; pausePick = 0; return; }
     if (!p) { if (k === 'a' && players.length < 2) addLate(id); return; }
-    if (k === 'b' && p.bubble <= 0) spin(p);
-    if (k === 'a' && p.bubble <= 0) jump(p);
+    if (p.bubble > 0) return;
+    if (k === 'a') jump(p);
+    else if (k === 'b') { if (p.air && meter < 1) slam(p); else spin(p); }
+    else if (k === 'y' || k === 'r') dash(p);
   }
 }
 // someone can jump in halfway: they join at the start of a fresh copy of this stage
@@ -551,12 +602,13 @@ function leave(id) {
   delete inputs[id];
   var p = playerOf(id); if (!p) return;
   if (players.length > 1) {
+    if (screen === 'run') Run.leave(p);
     players.splice(players.indexOf(p), 1); giftOwner = 0;
     if (p.model) { scene.remove(p.model); scene.remove(p.mark); scene.remove(p.shieldMesh); scene.remove(p.bubbleMesh); scene.remove(p.trail.mesh); p.pets.forEach(function (pet) { scene.remove(pet.m); }); }
-  } else { p.input = padInput(); if (screen === 'play') paused = true; }
+  } else { p.input = padInput(); if (screen === 'play' || screen === 'run') paused = true; }
 }
-function back() { if (paused) { paused = false; return 'stay'; } if (screen === 'play' || screen === 'gift') { paused = true; pausePick = 0; return 'stay'; } return 'stay'; }
-function freeze() { if (screen === 'play') paused = true; songHold(); if (ac) ac.suspend(); }
+function back() { if (paused) { paused = false; return 'stay'; } if (screen === 'play' || screen === 'gift' || screen === 'run') { paused = true; pausePick = 0; return 'stay'; } return 'stay'; }
+function freeze() { if (screen === 'play' || screen === 'run') paused = true; songHold(); if (ac) ac.suspend(); }
 function thaw() { if (ac) ac.resume(); }
 function invite(src) { inviteImage = new Image(); inviteImage.src = src; }
 
@@ -577,7 +629,7 @@ function pollPads() {
     if (!g) return;
     var id = 'w' + g.index, b = function (n) { return g.buttons[n] && g.buttons[n].pressed ? 1 : 0; };
     var ax = function (v) { return Math.abs(v || 0) > 0.15 ? Math.round(v * 20) / 20 : 0; };
-    var now = {x: b(14) ? -1 : b(15) ? 1 : ax(g.axes[0]), y: b(12) ? -1 : b(13) ? 1 : ax(g.axes[1]), cx: ax(g.axes[2]), cy: ax(g.axes[3]), a: b(0), b: b(1), swing: b(2), hop: b(3), start: b(9)};
+    var now = {x: b(14) ? -1 : b(15) ? 1 : ax(g.axes[0]), y: b(12) ? -1 : b(13) ? 1 : ax(g.axes[1]), cx: ax(g.axes[2]), cy: ax(g.axes[3]), a: b(0), b: b(1), swing: b(2), hop: b(3), r: b(5), start: b(9)};
     var was = polled[id] || {};
     for (var k in now) if (now[k] !== (was[k] || 0)) input(id, k, now[k]);
     polled[id] = now;
@@ -656,7 +708,10 @@ function animate(dt) {
     m.position.set(p.x, lift, p.z);
     var d = Math.atan2(Math.sin(p.face - p.yaw), Math.cos(p.face - p.yaw)); p.yaw += d * Math.min(1, dt * (p.swing ? 40 : 14)); m.rotation.y = p.yaw;
     pose(p, run && !p.air, p.swing ? (t - p.swing.at) / p.swing.dur : 0);
-    if (p.air && !p.swing) { var u = m.userData; u.legs.forEach(function (l, i) { l.thigh.rotation.x = i ? 0.35 : -1; l.shin.rotation.x = i ? 0.5 : 1.3; }); }
+    var u = m.userData, flip = t - p.flipAt;
+    if (p.air && !p.swing) u.legs.forEach(function (l, i) { l.thigh.rotation.x = i ? 0.35 : -1; l.shin.rotation.x = i ? 0.5 : 1.3; });
+    u.body.rotation.x = p.dash ? 0.55 : p.slam ? 0.35 : flip < 0.45 ? flip / 0.45 * TAU : 0;
+    if (p.slam) u.legs.forEach(function (l) { l.thigh.rotation.x = -1.3; l.shin.rotation.x = 1.8; });
     trail(p, dt, run);
     m.visible = b || p.safe <= 0 || !!p.swing || (t * 14 | 0) % 2 === 0;
     p.mark.position.set(p.x, liftAt(p.x, p.z), p.z); p.mark.visible = !b;
@@ -708,6 +763,14 @@ function draw() {
   if (screen === 'title') {
     title(); text('Press A to start the show', W / 2, 630, 44 + Math.sin(t * 4) * 3);
     if (saved.tours) text('★ Shows saved: ' + saved.tours, W / 2, 685, 28, '#7ff0ff');
+  } else if (screen === 'mode') {
+    text('Pick a game', W / 2, 90, 60, '#ffd23f');
+    MODES.forEach(function (m, i) {
+      var on = m.id === mode, x = i ? 680 : 120, y = on ? 170 : 200;
+      box(x, y, 480, on ? 420 : 360, on ? 'rgba(155,93,229,0.92)' : 'rgba(26,11,59,0.72)', on ? '#ffd23f' : '#6a5a9a');
+      text(m.icon, x + 240, y + 130, on ? 140 : 100); text(m.name, x + 240, y + (on ? 290 : 250), on ? 52 : 42); text(m.line, x + 240, y + (on ? 350 : 305), 26, '#7ff0ff');
+    });
+    text('◀ ▶ choose    A play    B back', W / 2, 660, 30);
   } else if (screen === 'pick' || screen === 'go') {
     text('Pick your singer', W / 2, 60, 52, '#ffd23f');
     for (var i = 0; i < 2; i++) {
@@ -717,11 +780,14 @@ function draw() {
       text('◀ ' + SINGERS[p.who].name + ' ▶', x + 240, 160, 48, '#fff');
       box(x + 40, 500, 400, 74, p.easy ? '#18c7b8' : '#9b5de5');
       text(p.easy ? '✚  EASY STEP' : '✦  FREE STEP', x + 240, 538, 38);
-      text(p.easy ? 'A jumps. Swings for you.' : 'A jumps. X or right stick swings.', x + 240, 598, 24);
+      text(p.easy ? 'A jumps. Swings for you.' : 'A jump   X swing   Y dash   B super', x + 240, 598, 24);
       text(p.ready ? '✔ READY!' : '▲▼ step' + (openOutfits() > 1 ? '   Y jacket' : '') + '   A ready', x + 240, 630, 26, p.ready ? '#7bdc4a' : '#ffd23f');
     }
     if (players.length < 2) text('One player can start alone', W / 2, 690, 24);
     if (inviteImage && players.length < 2) c.drawImage(inviteImage, W - 118, H - 118, 100, 100);
+  } else if (mode === 'run') {
+    if (screen === 'run') Run.draw();
+    else if (screen === 'win') { title(); text('YOU SAVED THE TOUR!', W / 2, 330, 64, '#7ff0ff'); if (saved.tours < OUTFITS.length) text('New jacket unlocked!', W / 2, 410, 38, '#7bdc4a'); if (t - screenAt > 2) text('A: next tour     B: home', W / 2, 660, 36); }
   } else {
     players.forEach(function (p, i) {
       var x = i ? W - 30 : 30, al = i ? 'right' : 'left', h = '';
@@ -760,7 +826,7 @@ function draw() {
       if (t - screenAt > 2) text('A: next tour     B: home', W / 2, 660, 36);
     }
   }
-  if (t - fadeAt < 0.5 && screen === 'play') { c.fillStyle = 'rgba(8,3,20,' + (1 - (t - fadeAt) / 0.5) + ')'; c.fillRect(0, 0, W, H); }
+  if (t - fadeAt < 0.5 && (screen === 'play' || screen === 'run')) { c.fillStyle = 'rgba(8,3,20,' + (1 - (t - fadeAt) / 0.5) + ')'; c.fillRect(0, 0, W, H); }
   if (paused) {
     c.fillStyle = 'rgba(26,11,59,0.75)'; c.fillRect(0, 0, W, H);
     text('Paused', W / 2, 220, 72, '#ffd23f');
@@ -777,24 +843,24 @@ function lights(sc, amb) {
 }
 var show, showCam, showRoom, showBand = [], showKey = '';
 function showScene() {
-  var key = screen === 'title' ? 'title' : players.map(function (p) { return p.who + ':' + p.outfit; }).join();
+  var key = screen === 'title' || screen === 'mode' ? 'title' : players.map(function (p) { return p.who + ':' + p.outfit; }).join();
   if (!show) {
     show = new T.Scene(); show.background = new T.Color('#160a2c'); show.fog = new T.Fog('#160a2c', 60, 150); lights(show, '#fff0ff'); showRoom = buildRoom(VENUES[roomNamed('Grand Stage')]); show.add(showRoom);
     showCam = new T.PerspectiveCamera(30, W / H, 0.5, 100);
   }
   if (key !== showKey) {
     showKey = key; showBand.forEach(function (b) { show.remove(b.m); });
-    var list = screen === 'title' ? [[0, 0, 0, 1.4], [1, 0, -2.3, 0.4], [2, 0, 2.3, 0.4]] : players.map(function (p, i) { return [p.who, p.outfit, i ? 2.6 : -2.6, 1.4]; });
+    var list = screen === 'title' || screen === 'mode' ? [[0, 0, 0, 1.4], [1, 0, -2.3, 0.4], [2, 0, 2.3, 0.4]] : players.map(function (p, i) { return [p.who, p.outfit, i ? 2.6 : -2.6, 1.4]; });
     showBand = list.map(function (l) { var m = buildSinger(l[0], l[1]); m.position.set(l[2], 0, l[3]); show.add(m); return {m: m, who: l[0], x: l[2]}; });
   }
-  if (screen === 'title') { showCam.position.set(Math.sin(t * 0.3) * 0.8, 2.6, 11.5); showCam.lookAt(0, 2.25, 0); }
+  if (screen === 'title' || screen === 'mode') { showCam.position.set(Math.sin(t * 0.3) * 0.8, 2.6, 11.5); showCam.lookAt(0, 2.25, 0); }
   else { showCam.position.set(0, 2.8, 12.2); showCam.lookAt(0, 1.85, 0); }
   showRoom.userData.tick(t);
   showBand.forEach(function (b, i) {
     var p = {model: b.m, who: b.who, swing: null};
     pose(p, false, 0);
     var u = b.m.userData; u.arms[0].up.rotation.z = -0.35 - (i === 0 ? 0 : 0.1); u.torso.rotation.y = Math.sin(t * 1.5 + i) * 0.1;
-    b.m.rotation.y = (screen === 'title' ? -b.x * 0.12 : Math.sin(t * 0.8 + i) * 0.5);
+    b.m.rotation.y = (screen === 'title' || screen === 'mode' ? -b.x * 0.12 : Math.sin(t * 0.8 + i) * 0.5);
   });
   return show;
 }
@@ -825,13 +891,14 @@ function loadScreen() {
 // if the box cannot keep up, draw a little smaller rather than stutter
 var SIZES = [[854, 480], [736, 414], [640, 360]], sizeAt = 0, slowSum = 0, slowN = 0;
 function keepSmooth(real) {
-  if (screen !== 'play' || paused || real > 0.2) return;
+  if ((screen !== 'play' && screen !== 'run') || paused || real > 0.2) return;
   slowSum += real; if (++slowN < 120) return;
   if (slowSum / slowN > 0.024 && sizeAt < SIZES.length - 1) { sizeAt++; renderer.setSize(SIZES[sizeAt][0], SIZES[sizeAt][1], false); }
   slowSum = slowN = 0;
 }
 function songWanted() {
   if (screen === 'load') return '';
+  if (screen === 'run') return Run.song();
   if (screen !== 'play' && screen !== 'gift') return 'calm';
   if (lava.state === 'count' || lava.state === 'hot') return 'lava';
   if (cleared) return 'calm';
@@ -844,15 +911,16 @@ function frame(now) {
   keepSmooth(real);
   if (!paused) {
     t += dt;
-    if (screen === 'go' && t - screenAt > 0.8) { tour = 1; startTour(); }
+    if (screen === 'go' && t - screenAt > 0.8) { tour = 1; if (mode === 'run') Run.start(); else startTour(); }
     if (screen === 'play') update(dt);
+    else if (screen === 'run') Run.update(dt);
   }
   if (paused) songHold();
   else if (!mixSongs(songWanted(), dt, t - saidAt < 2.2)) music(screen === 'play' ? (boss ? 3 : venueAt % 3) : 0);
-  var menu = screen === 'title' || screen === 'pick' || screen === 'go';
-  if (!menu && !paused) animate(dt);
+  var menu = screen === 'title' || screen === 'mode' || screen === 'pick' || screen === 'go', running = !menu && mode === 'run';
   if (menu) renderer.render(showScene(), showCam);
-  else { aim(dt); renderer.render(scene, camera); }
+  else if (running) { if (!paused) Run.animate(dt); renderer.render(Run.scene(), camera); }
+  else { if (!paused) animate(dt); aim(dt); renderer.render(scene, camera); }
   draw();
   requestAnimationFrame(frame);
 }
